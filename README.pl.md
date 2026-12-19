@@ -13,8 +13,8 @@ USB CDC i wyświetlaczem ST77961 360×360. Przy rozbieżności nie zapisuj pami�
 
 ## Pobieranie i kopia
 
-W [Actions → Panel](https://github.com/sawicki-maciej/tapofon-paneld/actions/workflows/test.yml)
-wybierz udany przebieg dla wybranego commitu. Rozpakuj artefakt `tapofon-paneld-<commit>`
+W [Actions → Panel](https://github.com/sawicki-maciej/tapofon-panel/actions/workflows/test.yml)
+wybierz udany przebieg dla wybranego commitu. Rozpakuj artefakt `tapofon-panel-<commit>`
 i otwórz terminal w tym katalogu. Po kompilacji lokalnej użyj `dist/`.
 Odłącz panel od Pi i podłącz przewodem do danych do komputera. Zamknij monitor portu.
 
@@ -57,8 +57,8 @@ pełnego obrazu pod adresem zero. Przy niestabilnym połączeniu zmniejsz szybko
 
 ```sh
 shasum -a 256 -c "$BACKUP.sha256" && shasum -a 256 -c SHA256SUMS &&
-  python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write-flash 0x0 tapofon-paneld.merged.bin &&
-  python -m esptool --chip esp32s3 --port "$PORT" verify-flash 0x0 tapofon-paneld.merged.bin
+  python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  python -m esptool --chip esp32s3 --port "$PORT" verify-flash 0x0 tapofon-panel.merged.bin
 ```
 
 Po RESET oczekuj „Czekam na Pi”. Aby przywrócić kopię na tej samej płytce,

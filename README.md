@@ -13,9 +13,9 @@ The vendor lists V1.0, V1.1 and V1.2 with software V1.0. Compare the PCB and
 
 ## Get the firmware
 
-In [Actions → Panel](https://github.com/sawicki-maciej/tapofon-paneld/actions/workflows/test.yml),
+In [Actions → Panel](https://github.com/sawicki-maciej/tapofon-panel/actions/workflows/test.yml),
 choose a successful run for the desired commit. Download and unpack
-`tapofon-paneld-<commit>`. Run the following in the extracted directory.
+`tapofon-panel-<commit>`. Run the following in the extracted directory.
 For a source build, use `dist/`. Keep the backup outside this directory.
 
 ```sh
@@ -61,8 +61,8 @@ Try 115200 baud if the connection is unreliable.
 
 ```sh
 shasum -a 256 -c "$BACKUP.sha256" && shasum -a 256 -c SHA256SUMS &&
-  python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write-flash 0x0 tapofon-paneld.merged.bin &&
-  python -m esptool --chip esp32s3 --port "$PORT" verify-flash 0x0 tapofon-paneld.merged.bin
+  python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  python -m esptool --chip esp32s3 --port "$PORT" verify-flash 0x0 tapofon-panel.merged.bin
 ```
 
 Press RESET. Expect “Czekam na Pi”. For recovery on the **same board**, check

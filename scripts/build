@@ -28,8 +28,8 @@ arduino-cli compile --clean --build-property "compiler.c.extra_flags=$maps" \
   --library "$json" --library "$cache/$lib" --output-dir "$PWD/build" "$sketch/TapofonPanel"
 mkdir -p dist
 python3 scripts/verify.py build
-cp build/TapofonPanel.ino.merged.bin dist/tapofon-paneld.merged.bin
+cp build/TapofonPanel.ino.merged.bin dist/tapofon-panel.merged.bin
 cp "$cache/$lib/license.txt" dist/LovyanGFX-license.txt
 cp "$json/LICENSE.txt" dist/ArduinoJson-license.txt
 cp NOTICE.md LICENSE dist/
-(cd dist && sha256sum tapofon-paneld.merged.bin > SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd dist && sha256sum tapofon-panel.merged.bin > SHA256SUMS && sha256sum -c SHA256SUMS)

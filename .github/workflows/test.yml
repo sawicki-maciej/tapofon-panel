@@ -28,9 +28,9 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cache/tapofon-paneld/data
-            ~/.cache/tapofon-paneld/*.tgz
-          key: esp32-linux-${{ hashFiles('scripts/deps', 'scripts/build') }}
+            ~/.cache/tapofon-panel/data
+            ~/.cache/tapofon-panel/*.tgz
+          key: panel-esp32-linux-${{ hashFiles('scripts/deps', 'scripts/build') }}
       - name: Install Arduino CLI and compile for ESP32-S3
         run: |
           curl -fsSL --retry 3 https://github.com/arduino/arduino-cli/releases/download/v1.3.1/arduino-cli_1.3.1_Linux_64bit.tar.gz -o "$RUNNER_TEMP/cli.tgz"
@@ -38,7 +38,7 @@ jobs:
           PATH="$RUNNER_TEMP:$PATH" bash scripts/build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tapofon-paneld-${{ github.sha }}
+          name: tapofon-panel-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 14

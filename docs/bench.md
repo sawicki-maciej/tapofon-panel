@@ -8,8 +8,8 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
 - [ ] With the Pi service stopped, send a status example from [the protocol](../PROTOCOL.md)
       using LF in a serial monitor. Check clipping and wait five seconds for timeout.
 - [ ] Close the monitor and start the service. Stop shows “Przyloz karte”.
-- [ ] Confirm one event per detent. Clockwise increases by two. If reversed, set
-      Direction to -1 in src/board/display.hpp and rebuild. Verify 0 and 65 limits.
+- [ ] Confirm one event per detent. Clockwise sends +1. If reversed, set
+      Direction to -1 in src/board/display.hpp and rebuild. Verify the volume limits configured on the Pi.
 - [ ] Confirm a single press toggles pause, a held press does not repeat and a
       stopped playlist stays silent. Compare with `mpc status`.
 - [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the

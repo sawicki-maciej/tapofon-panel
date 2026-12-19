@@ -26,10 +26,10 @@ At most 128 bytes. Exactly one of the following known fields is allowed.
 ```
 
 A detent sends integer +1 (clockwise) or -1. A debounced press sends boolean
-true once. The Pi combines steps and click parity in each read. It limits a
-batch to ten steps in either direction and changes MPD software volume by
-two points per step, clamped to 0–65%. A click toggles play and pause.
-A stopped queue stays stopped. The speaker has its own volume control.
+true once. Events describe the input only. The
+[Pi player](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/maintenance.md)
+decides how to combine events, interpret presses and adjust volume.
+Changing an increment or limit on the Pi requires no firmware or wire change.
 
 ## Pi to display
 

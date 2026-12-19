@@ -1,5 +1,5 @@
 # Sourced by the host tests and firmware builder.
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/tapofon-paneld
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/tapofon-panel
 mkdir -p "$cache"
 fetch() {
   local url=$1 file=$2 digest=$3
