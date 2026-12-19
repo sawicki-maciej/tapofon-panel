@@ -1,0 +1,18 @@
+# Panel bench record
+
+Record date, Git commit, board revision, flash size, host version and pass/fail.
+Omit serial numbers, addresses and backups. All physical checks are pending.
+
+- [ ] Verify and save a factory backup before writing. Confirm the new image by readback.
+- [ ] USB power without a player shows “Czekam na Pi”.
+- [ ] With the Pi service stopped, send a status example from [the protocol](../PROTOCOL.md)
+      using LF in a serial monitor. Check clipping and wait five seconds for timeout.
+- [ ] Close the monitor and start the service. Stop shows “Przyloz karte”.
+- [ ] Confirm one event per detent. Clockwise increases by two. If reversed, set
+      Direction to -1 in src/board/display.hpp and rebuild. Verify 0 and 65 limits.
+- [ ] Confirm a single press toggles pause, a held press does not repeat and a
+      stopped playlist stays silent. Compare with `mpc status`.
+- [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the
+      same socket and check `journalctl -b -u tapofon-paneld` privately.
+- [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
+      before closing the enclosure.

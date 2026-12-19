@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/deps
+arduino-cli version | grep -Eq 'Version: 1\.3\.1( |$)' || { echo "Install Arduino CLI 1.3.1"; exit 1; }
+export ARDUINO_DIRECTORIES_DATA="$cache/data" ARDUINO_DIRECTORIES_USER="$cache/user" ARDUINO_DIRECTORIES_DOWNLOADS="$cache/downloads"
+core=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+if [[ ! -d $cache/data/packages/esp32/hardware/esp32/3.3.2 ]]; then
+  arduino-cli core update-index --additional-urls "$core"
+  arduino-cli core install esp32:esp32@3.3.2 --additional-urls "$core"
+fi
+rev=15e82932c6cdde86bcf4f4de24794c906158b353
+repo=CrowPanel-1.46inch-HMI-ESP32-Rotary-Display
+fetch "https://codeload.github.com/Elecrow-RD/$repo/tar.gz/$rev" "$cache/$rev.tgz" \
+  e7c1f820f4f46baf620b8e480fe520b0e6579cf7cdbfe1126a16289b29945652
+lib="$repo-$rev/example/V1.0/Arduino/RotaryScreen_1_46_Code_Core3_LVGL9/libraries/LovyanGFX"
+tar -xzf "$cache/$rev.tgz" -C "$cache" "$lib"
+sketch=$(mktemp -d)
+trap 'rm -r "$sketch"' EXIT
+mkdir "$sketch/TapofonPanel"
+touch "$sketch/TapofonPanel/TapofonPanel.ino"
+cp -R src "$sketch/TapofonPanel/"
+fqbn='esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,FlashMode=dio,PSRAM=opi,PartitionScheme=huge_app'
+# Reproducible source locations in assertions and diagnostic strings.
+maps="-ffile-prefix-map=$cache=/sdk -ffile-prefix-map=$sketch=/src"
+arduino-cli compile --clean --build-property "compiler.c.extra_flags=$maps" \
+  --build-property "compiler.cpp.extra_flags=$maps" --jobs 2 --warnings all --fqbn "$fqbn" \
+  --library "$json" --library "$cache/$lib" --output-dir "$PWD/build" "$sketch/TapofonPanel"
+mkdir -p dist
+python3 scripts/verify.py build
+cp build/TapofonPanel.ino.merged.bin dist/tapofon-paneld.merged.bin
+cp "$cache/$lib/license.txt" dist/LovyanGFX-license.txt
+cp "$json/LICENSE.txt" dist/ArduinoJson-license.txt
+cp NOTICE.md LICENSE dist/
+(cd dist && sha256sum tapofon-paneld.merged.bin > SHA256SUMS && sha256sum -c SHA256SUMS)

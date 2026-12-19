@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/deps
+mkdir -p build
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -no-pie -Isrc -isystem "$json/src" test/main.cpp -o build/host-test
+build/host-test
+python3 - <<'PY'
+from pathlib import Path
+import json
+from jsonschema import Draft202012Validator
+
+for direction in ("event","status"):
+    schema = json.loads(Path(f"protocol/{direction}.schema.json").read_text())
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    for result in ("valid","invalid"):
+        lines = Path(f"protocol/{direction}.{result}.jsonl").read_text().splitlines()
+        assert lines
+        for line in lines:
+            assert validator.is_valid(json.loads(line)) == (result == "valid"), line
+print("Host simulations and both JSON Schemas passed")
+PY

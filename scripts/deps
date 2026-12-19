@@ -1,0 +1,15 @@
+# Sourced by the host tests and firmware builder.
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/tapofon-paneld
+mkdir -p "$cache"
+fetch() {
+  local url=$1 file=$2 digest=$3
+  if [[ ! -s $file ]]; then
+    curl -fsSL --retry 3 "$url" -o "$file.part"
+    mv "$file.part" "$file"
+  fi
+  printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
+}
+fetch https://downloads.arduino.cc/libraries/github.com/bblanchon/ArduinoJson-7.4.2.zip \
+  "$cache/json.zip" 5848dbc2a2eca7eb469710f64106195e90e6788a2365859f88c491214a108230
+unzip -qo "$cache/json.zip" -d "$cache"
+json="$cache/ArduinoJson-7.4.2"
