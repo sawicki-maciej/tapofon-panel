@@ -101,10 +101,10 @@ void paint(const Snapshot &next, bool showVolume) {
   screen.startWrite();
   if (reset)
     screen.fillScreen(Background);
-  if (reset || previous.degrees() != next.degrees()) {
+  if (reset || previous.progressAngle() != next.progressAngle()) {
     screen.fillArc(180, 180, 174, 168, 0, 360, Muted);
-    if (next.degrees())
-      screen.fillArc(180, 180, 174, 168, 270, 270 + next.degrees(), Accent);
+    if (next.progressAngle())
+      screen.fillArc(180, 180, 174, 168, 270, 270 + next.progressAngle(), Accent);
   }
   if (active) {
     if (changed) {

@@ -59,7 +59,7 @@ int main() {
   rich.replace(rich.find("1234abcd"), 8, "3d57817c");
   assert(send(rich, 6000));
   const auto &view = rx.snapshot(6000);
-  assert(view.rich && view.degrees() == 72 && std::string(view.artist) == "Łódź");
+  assert(view.rich && view.progressAngle() == 72 && std::string(view.artist) == "Łódź");
   assert(std::string(view.title) == "ĄĆĘŁŃÓŚŹŻąćęłńóśźż");
   char req[64];
   assert(rx.cover.request(req, 6001));
@@ -100,7 +100,7 @@ int main() {
   huge.state = State::Play;
   huge.elapsed = UINT32_MAX - 1;
   huge.duration = UINT32_MAX;
-  assert(huge.degrees() == 359);
+  assert(huge.progressAngle() == 359);
   Knob knob(0);
   Event turn = Event::None;
   for (auto ab : {2, 3, 1, 0})

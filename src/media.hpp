@@ -21,7 +21,7 @@ struct Snapshot {
   char art[9]{};
   bool rich = false;
   bool active() const { return state == State::Play || state == State::Pause; }
-  unsigned degrees() const {
+  unsigned progressAngle() const {
     if (!active() || !duration)
       return 0;
     return elapsed >= duration ? 360 : static_cast<unsigned>(uint64_t(elapsed) * 360 / duration);
