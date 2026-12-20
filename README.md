@@ -82,7 +82,15 @@ systemctl status tapofon-paneld
 ```
 
 The service reconnects automatically. Run the [bench checklist](docs/bench.md).
-The title uses ASCII approximations. Touch and album art are outside this version.
+With a v2 Pi, the ring shows track progress. The screen displays the cover,
+title, artist, album, elapsed time, duration and queue position. Turning the
+knob shows volume for 2.2 seconds. With no art, a note appears in its place.
+The panel supports printable ASCII and all Polish letters. Long labels clip
+at the edge. See the [library guide](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/library.md).
+
+Either end can be upgraded first. A v1 Pi provides an ASCII title, playback
+state and volume only. The new panel keeps accepting these messages while
+asking for v2. Touch remains unused.
 
 ## Develop on Linux
 

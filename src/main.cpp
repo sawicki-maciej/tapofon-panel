@@ -4,105 +4,216 @@
 
 namespace {
 using namespace tapofon;
-constexpr uint16_t Background = 0x0925, Paper = 0xff39, Accent = 0xfca9, Muted = 0x442f;
-constexpr const char *Brand = "T A P O F O N";
+constexpr uint16_t Background = 0x0925, Paper = 0xff39, Accent = 0xfca9, Muted = 0x442f,
+                   Detail = 0xa638;
 constexpr uint32_t Baud = 115200;
-const char *headline(State state) {
-  switch (state) {
-  case State::Play:
-    return "GRA";
-  case State::Pause:
-    return "PAUZA";
-  case State::Stop:
-    return "Przyloz karte";
-  default:
-    return "Czekam na Pi";
-  }
-}
+constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "Przyłóż kartę",
+               Playing[] = "GRA", Paused[] = "PAUZA", Volume[] = "Głośność";
 board::Screen screen;
 Receiver receiver;
 Knob knob(0);
-void paint(const Snapshot &next) {
+Overlay overlay;
+
+// Reuse the bundled ASCII fonts. Anchor the Polish marks to the actual glyph
+// bearings and baseline, including the narrow lowercase l and both dotted Zs.
+void label(const char *text, int baseline, int limit, uint16_t color, const lgfx::GFXfont &font) {
+  Letter run[MaxText]{};
+  size_t count = 0;
+  int width = 0;
+  while (*text && count < MaxText) {
+    auto ch = letter(text);
+    if (!ch.base)
+      break;
+    int advance = font.glyph[ch.base - font.first].xAdvance;
+    if (width + advance > limit)
+      break;
+    width += advance;
+    run[count++] = ch;
+    text += ch.mark == Mark::None ? 1 : 2;
+  }
+  screen.setFont(&font);
+  screen.setTextColor(color);
+  int x = 180 - width / 2;
+  for (size_t i = 0; i < count; ++i) {
+    const auto ch = run[i];
+    const auto &g = font.glyph[ch.base - font.first];
+    screen.drawChar(static_cast<uint16_t>(ch.base), x, baseline);
+    int mid = x + g.xOffset + g.width / 2, top = baseline + g.yOffset;
+    switch (ch.mark) {
+    case Mark::Acute:
+      screen.drawLine(mid - 1, top - 2, mid + 2, top - 5, color);
+      screen.drawLine(mid, top - 2, mid + 3, top - 5, color);
+      break;
+    case Mark::Dot:
+      screen.fillCircle(mid, top - 3, 1, color);
+      break;
+    case Mark::Stroke: {
+      int left = x + g.xOffset, y = top + g.height / 2;
+      screen.drawLine(left - 2, y + 2, left + 4, y - 2, color);
+      screen.drawLine(left - 2, y + 3, left + 4, y - 1, color);
+      break;
+    }
+    case Mark::Tail: {
+      int r = x + g.xOffset + g.width - 2;
+      screen.drawLine(r, baseline, r - 2, baseline + 3, color);
+      screen.drawLine(r - 2, baseline + 3, r + 1, baseline + 4, color);
+      screen.drawPixel(r + 2, baseline + 3, color);
+      break;
+    }
+    default:
+      break;
+    }
+    x += g.xAdvance;
+  }
+}
+
+void icon() {
+  screen.fillRoundRect(116, 46, 128, 128, 12, Muted);
+  screen.fillRect(162, 89, 5, 45, Paper);
+  screen.fillRect(201, 81, 5, 45, Paper);
+  for (int i = 0; i < 10; ++i)
+    screen.drawLine(162, 82 + i, 205, 74 + i, Paper);
+  screen.fillEllipse(154, 133, 13, 9, Paper);
+  screen.fillEllipse(193, 125, 13, 9, Paper);
+}
+void clockText(char (&out)[18], unsigned seconds) {
+  if (seconds >= 3600)
+    std::snprintf(out, sizeof out, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
+  else
+    std::snprintf(out, sizeof out, "%u:%02u", seconds / 60, seconds % 60);
+}
+
+void paint(const Snapshot &next, bool showVolume) {
   static Snapshot previous;
-  static bool first = true;
-  const bool stateChanged = first || previous.state != next.state;
-  const bool titleChanged = stateChanged || std::strcmp(previous.title, next.title) != 0;
-  const bool volumeChanged = first || previous.volume != next.volume;
-  if (!titleChanged && !volumeChanged)
+  static bool first = true, hadCover = false, wasVolume = false;
+  bool active = next.active(), hasCover = receiver.cover.image() != nullptr;
+  bool reset = first || active != previous.active() || (!active && next.state != previous.state);
+  bool changed = reset || next.state != previous.state;
+  bool art = reset || hasCover != hadCover || std::strcmp(next.art, previous.art) != 0;
+  bool metadata = reset || std::strcmp(previous.title, next.title) ||
+                  std::strcmp(previous.artist, next.artist) ||
+                  std::strcmp(previous.album, next.album);
+  bool level = reset || showVolume != wasVolume || (showVolume && previous.volume != next.volume);
+  bool time = reset || previous.elapsed != next.elapsed || previous.duration != next.duration ||
+              previous.track != next.track || previous.count != next.count;
+  if (!changed && !art && !metadata && !level && !time)
     return;
   screen.startWrite();
-  if (first) {
+  if (reset)
     screen.fillScreen(Background);
-    screen.drawCircle(180, 180, 166, Muted);
-    screen.setTextDatum(middle_center);
-    screen.setTextColor(Accent, Background);
-    screen.setFont(&fonts::FreeSansBold12pt7b);
-    screen.drawString(Brand, 180, 64);
-    first = false;
+  if (reset || previous.degrees() != next.degrees()) {
+    screen.fillArc(180, 180, 174, 168, 0, 360, Muted);
+    if (next.degrees())
+      screen.fillArc(180, 180, 174, 168, 270, 270 + next.degrees(), Accent);
   }
-  screen.setTextColor(Paper, Background);
-  if (stateChanged) {
-    screen.fillRect(40, 103, 280, 56, Background);
-    screen.setFont(&fonts::FreeSansBold18pt7b);
-    screen.drawString(headline(next.state), 180, 131);
-  }
-  if (titleChanged) {
-    screen.fillRect(24, 166, 312, 48, Background);
-    if (next.state == State::Play || next.state == State::Pause) {
-      screen.setFont(&fonts::FreeSans12pt7b);
-      auto clipped = next;
-      size_t count = std::strlen(clipped.title);
-      while (count && screen.textWidth(clipped.title) > 303)
-        clipped.title[--count] = 0;
-      screen.drawString(clipped.title, 180, 191);
+  if (active) {
+    if (changed) {
+      screen.fillRect(128, 22, 104, 23, Background);
+      label(next.state == State::Play ? Playing : Paused, 40, 104, Accent,
+            fonts::FreeSansBold9pt7b);
     }
+    if (metadata) {
+      screen.fillRect(23, 178, 314, 36, Background);
+      screen.fillRect(29, 214, 302, 26, Background);
+      screen.fillRect(42, 240, 276, 24, Background);
+      label(next.title, 205, 302, Paper, fonts::FreeSansBold12pt7b);
+      label(next.artist, 232, 288, Accent, fonts::FreeSans9pt7b);
+      label(next.album, 256, 266, Detail, fonts::FreeSans9pt7b);
+    }
+    if (time) {
+      char line[48], elapsed[18], duration[18];
+      screen.fillRect(65, 264, 230, 25, Background);
+      screen.fillRect(81, 289, 198, 23, Background);
+      clockText(elapsed, next.elapsed);
+      clockText(duration, next.duration);
+      if (next.duration) {
+        std::snprintf(line, sizeof line, "%s / %s", elapsed, duration);
+        label(line, 282, 219, Paper, fonts::FreeSans9pt7b);
+      }
+      if (next.track && next.count) {
+        std::snprintf(line, sizeof line, "%lu / %lu", static_cast<unsigned long>(next.track),
+                      static_cast<unsigned long>(next.count));
+        label(line, 306, 180, Detail, fonts::FreeSans9pt7b);
+      }
+    }
+  } else if (reset) {
+    label(Brand, 81, 218, Accent, fonts::FreeSansBold12pt7b);
   }
-  if (volumeChanged) {
-    screen.fillRect(80, 218, 200, 75, Background);
-    if (next.volume >= 0) {
-      screen.setFont(&fonts::FreeSansBold18pt7b);
-      char label[16];
-      std::snprintf(label, sizeof label, "%d%%", next.volume);
-      screen.drawString(label, 180, 247);
-      screen.fillRoundRect(80, 282, 200, 8, 4, Muted);
+  if (art || level) {
+    int y = active ? 46 : 116;
+    if (showVolume && next.volume >= 0) {
+      char number[16];
+      std::snprintf(number, sizeof number, "%d%%", next.volume);
+      screen.fillRect(active ? 116 : 31, y, active ? 128 : 298, 128, Background);
+      label(Volume, y + 32, 126, Detail, fonts::FreeSans9pt7b);
+      label(number, y + 80, 126, Paper, fonts::FreeSansBold18pt7b);
+      screen.fillRoundRect(124, y + 100, 112, 7, 3, Muted);
       if (next.volume)
-        screen.fillRect(80, 282, next.volume * 2, 8, Accent);
+        screen.fillRect(124, y + 100, 112 * next.volume / 100, 7, Accent);
+    } else if (active) {
+      if (hasCover)
+        screen.pushImage(116, 46, Side, Side, receiver.cover.image());
+      else
+        icon();
+    } else {
+      screen.fillRect(31, 116, 298, 128, Background);
+      label(next.state == State::Waiting ? Waiting : Idle, 191, 295, Paper,
+            fonts::FreeSansBold18pt7b);
     }
   }
   screen.endWrite();
   previous = next;
+  first = false;
+  hadCover = hasCover;
+  wasVolume = showVolume;
 }
-void sendEvent(Event event) {
-  if (event == Event::None || !Serial)
-    return;
-  const char *data = encode(event);
-  const auto size = std::strlen(data);
-  if (Serial.availableForWrite() >= static_cast<int>(size))
+void send(const char *data) {
+  auto size = std::strlen(data);
+  if (Serial && Serial.availableForWrite() >= static_cast<int>(size))
     Serial.write(reinterpret_cast<const uint8_t *>(data), size);
 }
 } // namespace
+
 void setup() {
-  Serial.setRxBufferSize(1024);
+  Serial.setRxBufferSize(8192);
   Serial.begin(Baud);
   Serial.setTxTimeoutMs(1);
   screen.powerOn();
+  screen.setSwapBytes(true);
   knob = Knob(board::channels());
-  paint(receiver.snapshot(millis()));
+  paint(receiver.snapshot(millis()), false);
   enableLoopWDT();
 }
+
 void loop() {
   static bool connected = false;
-  if (!Serial && connected)
+  static uint32_t hello = 0;
+  bool online = bool(Serial);
+  if (!online && connected)
     receiver.disconnect();
-  connected = bool(Serial);
-  sendEvent(knob.rotate(board::channels(), board::Direction));
-  sendEvent(knob.button(digitalRead(board::Button) == LOW, millis()));
+  uint32_t now = millis();
+  Event turn = knob.rotate(board::channels(), board::Direction);
+  if (turn != Event::None) {
+    overlay.turn(now);
+    send(encode(turn));
+  }
+  if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click)
+    send(encode(Event::Click));
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();
     if (c < 0)
       break;
-    receiver.feed(static_cast<char>(c), millis());
+    receiver.feed(static_cast<char>(c), now);
   }
-  paint(receiver.snapshot(millis()));
+  const auto &state = receiver.snapshot(now);
+  if (online && !state.rich && (!connected || now - hello >= 1000)) {
+    send("{\"panel\":2}\n");
+    hello = now;
+  }
+  connected = online;
+  char request[64];
+  if (online && receiver.cover.request(request, now))
+    send(request);
+  paint(state, overlay.visible(now) && state.volume >= 0);
   yield();
 }

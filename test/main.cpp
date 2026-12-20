@@ -38,7 +38,7 @@ int main() {
   assert(!send(valid[0] + valid[1]));
   assert(!send("{'state':'play','volume':1,'title':''}"));
   auto full = valid[0];
-  full.resize(MaxLine, ' ');
+  full.resize(383, ' ');
   assert(send(full));
   assert(!send(full + " "));
   assert(!send(std::string(4096, 'x') + valid[0]));
@@ -54,6 +54,53 @@ int main() {
   assert(rx.snapshot(5600).state == State::Waiting);
   assert(send(valid[2], 5600));
   assert(rx.snapshot(5601).state == State::Stop);
+  // Independent CRC from zlib for 4096 red/green/blue/white groups.
+  auto rich = valid.back();
+  rich.replace(rich.find("1234abcd"), 8, "3d57817c");
+  assert(send(rich, 6000));
+  const auto &view = rx.snapshot(6000);
+  assert(view.rich && view.degrees() == 72 && std::string(view.artist) == "Łódź");
+  assert(std::string(view.title) == "ĄĆĘŁŃÓŚŹŻąćęłńóśźż");
+  char req[64];
+  assert(rx.cover.request(req, 6001));
+  assert(!rx.cover.request(req, 6002));
+  assert(rx.cover.request(req, 6601));
+  for (auto line : fixtures("row.invalid"))
+    assert(!send(line, 6602));
+  auto row = fixtures("row.valid")[0];
+  assert(!send(row, 6603)); // stale ID
+  row.replace(row.find("1234abcd"), 8, "3d57817c");
+  assert(send(row, 6604));
+  assert(!send(row, 6605)); // duplicate
+  assert(!rx.cover.image());
+  for (unsigned n = 1; n < 128; ++n) {
+    auto line = row;
+    line.replace(line.find("\"row\":0") + 6, 1, std::to_string(n));
+    assert(send(line, 6606 + n));
+  }
+  assert(rx.cover.image() && rx.cover.image()[0] == 0xf800 && rx.cover.image()[1] == 0x07e0);
+  assert(!rx.cover.request(req, 7600));
+  assert(rx.snapshot(11000).state == State::Waiting);
+  assert(!rx.cover.image());
+  rx.cover.select("00000000");
+  std::string zeros(Side * 4, '0');
+  for (unsigned i = 0; i < Side; ++i)
+    assert(rx.cover.accept("00000000", i, zeros.c_str()) == (i + 1 < Side));
+  assert(!rx.cover.image() && rx.cover.request(req, 11001));
+  assert(std::string(req).find("\"row\":0") != std::string::npos);
+  Overlay overlay;
+  assert(!overlay.visible(0));
+  overlay.turn(UINT32_MAX - 100);
+  assert(overlay.visible(0) && !overlay.visible(2200));
+  Label text;
+  assert(!copyLabel(text, "\xc4", 1, true));
+  assert(!copyLabel(text, "ą", 2, false));
+  assert(copyLabel(text, "Łódź", std::strlen("Łódź"), true));
+  Snapshot huge;
+  huge.state = State::Play;
+  huge.elapsed = UINT32_MAX - 1;
+  huge.duration = UINT32_MAX;
+  assert(huge.degrees() == 359);
   Knob knob(0);
   Event turn = Event::None;
   for (auto ab : {2, 3, 1, 0})

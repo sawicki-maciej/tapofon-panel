@@ -7,7 +7,7 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
 - [ ] USB power without a player shows “Czekam na Pi”.
 - [ ] With the Pi service stopped, send a status example from [the protocol](../PROTOCOL.md)
       using LF in a serial monitor. Check clipping and wait five seconds for timeout.
-- [ ] Close the monitor and start the service. Stop shows “Przyloz karte”.
+- [ ] Close the monitor and start the service. Stop shows “Przyłóż kartę”.
 - [ ] Confirm one event per detent. Clockwise sends +1. If reversed, set
       Direction to -1 in src/board/display.hpp and rebuild. Verify the volume limits configured on the Pi.
 - [ ] Confirm a single press toggles pause, a held press does not repeat and a
@@ -16,3 +16,12 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
       same socket and check `journalctl -b -u tapofon-paneld` privately.
 - [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
       before closing the enclosure.
+
+- [ ] Inspect all Polish letters in “ĄĆĘŁŃÓŚŹŻ ąćęłńóśźż” and the clipping of long labels.
+- [ ] Compare the displayed title, artist, album, time and queue position with MPD.
+      The outer ring should stop on pause and reset for a new track.
+- [ ] Use a red/green/blue reference cover. Verify channel order, orientation,
+      no partial images and the note fallback with a missing or corrupt image.
+- [ ] Turn the knob during a transfer. After 2.2 seconds the art should return.
+      Unplug the USB cable mid-transfer and check full recovery on reconnect.
+- [ ] Try a legacy Pi. Confirm an ASCII title and working buttons without artwork.

@@ -1,63 +1,61 @@
-# Tapofon USB protocol v1
+# Tapofon USB protocol v2
 
-This repository owns the wire format. Both endpoints test the examples in
-[protocol](protocol/). The host pins a snapshot by commit. Compatible optional
-fields can be added here first. A breaking change requires a new protocol
-version and a coordinated upgrade. There is no handshake in v1.
+The panel owns [the schemas and examples](protocol/). The Pi pins the matching
+revision. USB CDC uses compact UTF-8 JSON Lines at nominal 115200 baud, 8N1.
+Use LF. A preceding CR counts toward the byte limit. LF does not. Use unique
+keys, decimal integers and at most four levels of nesting. Ignore unknown
+fields. Drop an entire invalid or oversized line and reset framing on disconnect.
+Never log on the wire.
 
-## Framing
+## Negotiation and input
 
-One UTF-8 JSON object per line on USB CDC (nominal 115200 baud, 8N1).
-Use LF. A preceding CR is accepted and counts toward the limit. The limit
-excludes LF. Keys are unique. Use decimal integers without fractional parts
-or exponents. Send compact JSON and keep nesting at most four levels.
-Ignore unknown fields. Drop malformed, incomplete or oversized records in
-full, resume at the next LF and never echo, acknowledge or retry bad input.
-A transport reset discards any partial line. Debug output belongs off this port.
+The Pi opens in v1. A v2 panel sends `{"panel":2}` on connection and repeats
+about once a second until it receives a v2 snapshot. This is safe with a v1 Pi
+which ignores that request. A v2 Pi keeps sending v1 to older panels.
+Losing the connection resets negotiation. After five seconds without valid
+status the panel clears the display and returns to “Czekam na Pi”.
 
-## Knob to Pi
+Panel to Pi records are at most 128 bytes. Each carries exactly one action.
+Clockwise is `{"step":1}`, counterclockwise is `{"step":-1}` and a debounced
+press is `{"click":true}`. Input is best effort, never replayed. The Pi owns
+volume and playback policy. Cover requests are described below.
 
-At most 128 bytes. Exactly one of the following known fields is allowed.
+## Status
 
-```jsonl
-{"step":1}
-{"step":-1}
-{"click":true}
+The Pi sends status at open, on negotiation, on effective user input and about
+every 850 ms otherwise. Status is independent of thumbnail delivery.
+
+- v1 allows 383 bytes. It requires state (play, pause or stop), volume
+  (0–100) and title (0–70 printable ASCII characters). Fold Polish letters.
+  Example `{"state":"play","volume":27,"title":"02.flac"}`.
+- v2 allows 1023 bytes. It requires v=2 and every field shown below.
+  Text fields allow 0–70 characters each, printable ASCII and precomposed
+  Polish letters. Title falls back to the file name. Empty artist or album
+  means unknown. Elapsed and duration are seconds, track is the one-based
+  queue position and count the queue length. These are unsigned 32-bit
+  values. Zero duration means unknown, zero track means no current item.
+
+```json
+{"v":2,"state":"play","volume":25,"title":"W górę","artist":"Łódź","album":"Próba","elapsed":4,"duration":20,"track":1,"count":2,"art":""}
 ```
 
-A detent sends integer +1 (clockwise) or -1. A debounced press sends boolean
-true once. Events describe the input only. The
-[Pi player](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/maintenance.md)
-decides how to combine events, interpret presses and adjust volume.
-Changing an increment or limit on the Pi requires no firmware or wire change.
+## Thumbnail flow control
 
-## Pi to display
+An empty art string clears the image. Otherwise art is the lowercase eight-digit
+CRC-32 (IEEE) of a 128 × 128 RGB565 image, two bytes per pixel, most significant
+byte first, in raster order. Use it for transfer integrity and cache identity.
+While decoding a new track the Pi can send status without art. The decoder
+never runs on the input thread.
 
-At most 383 bytes. All three fields are required.
+The panel asks for the first missing row with `{"cover":"1234abcd","row":0}`.
+The Pi returns up to four successive lines starting there, each with the same
+cover identifier, a row number (0–127) and rgb (512 lowercase hex digits).
+A request for an unavailable identifier has no effect. See the [complete row
+example](protocol/row.valid.jsonl).
 
-```jsonl
-{"state":"play","volume":27,"title":"02.flac"}
-{"state":"pause","volume":25,"title":"A song"}
-{"state":"stop","volume":25,"title":""}
-```
-
-- `state` is one of the three exact strings above. Offline is a local UI state.
-- `volume` reports actual MPD software volume as an integer from 0 to 100.
-- `title` contains 0–70 printable ASCII characters after decoding JSON escapes.
-  The Pi folds Polish letters and dashes, substitutes spaces for unsupported
-  characters and falls back to the file name. The display clips to pixel width.
-
-The Pi sends a snapshot on opening the port, after effective input and every
-~850 ms while idle. External MPD changes appear on the next poll. No valid
-snapshot for 5 seconds returns the panel to “Czekam na Pi”. The next good
-snapshot restores it. A USB disconnect restarts the independent Pi service
-through systemd. The display starts in waiting mode on reset. Events are
-best effort and are never queued for replay after reconnect.
-
-## Compatibility with the prototype
-
-The prototype accepted unknown states, partial snapshots and clipped volumes.
-A click used CRLF while steps used LF. The Pi could parse a truncated event
-or a valid command next to an invalid second command. Version 1 keeps the
-three original events and complete snapshots, accepts CRLF and rejects those
-ambiguous records. Both directions use the same fixtures in CI.
+Accept only the expected next row of the currently announced image. Request
+the next group after receiving the previous group, retry the missing suffix
+after a timeout, and restart at zero on CRC mismatch. Display only a complete
+verified image. Cover lines never extend the status timeout. Cancel on a
+different identifier, stop or disconnect. A lost row must not affect audio,
+knob input or the progress ring.

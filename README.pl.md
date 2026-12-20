@@ -4,7 +4,15 @@
 
 Panel pokazuje stan, tytuł i głośność. Obrót zmienia poziom, klik pauzuje lub wznawia.
 Zacznij od odtworzenia utworu z karty na Pi. Jeden kabel USB do transmisji danych
-zasila panel i przekazuje komunikaty. Polskie litery w tytule są upraszczane.
+zasila panel i przekazuje komunikaty.
+Z odtwarzaczem v2 widać okładkę, tytuł, wykonawcę, album, czas, długość
+i pozycję w kolejce. Pierścień pokazuje postęp utworu. Obrót pokazuje
+głośność na 2,2 s. Przy braku okładki pojawia się nuta. Panel obsługuje
+polskie litery i skraca długie napisy do szerokości ekranu.
+[Przygotowanie biblioteki](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/library.pl.md).
+
+Możesz najpierw zaktualizować dowolną stronę. Starszy Pi przekazuje tylko
+stan, głośność i tytuł z uproszczonymi literami. Dotyk pozostaje wyłączony.
 
 **Brak prób na fizycznym panelu.** Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
 i [piny](src/board/display.hpp). Producent przypisuje oprogramowanie V1.0 do płytek

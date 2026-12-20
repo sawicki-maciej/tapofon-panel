@@ -4,18 +4,9 @@
 #include <cstdint>
 #include <cstring>
 
+#include "media.hpp"
+
 namespace tapofon {
-constexpr size_t MaxLine = 383;
-constexpr size_t MaxTitle = 70;
-constexpr uint32_t OfflineMs = 5000;
-
-enum class State { Waiting, Stop, Play, Pause };
-struct Snapshot {
-  State state = State::Waiting;
-  int volume = -1;
-  char title[MaxTitle + 1]{};
-};
-
 enum class Event { None, Up, Down, Click };
 inline const char *encode(Event event) {
   switch (event) {
@@ -77,7 +68,7 @@ class Receiver {
   Arena arena;
   Snapshot current;
 
-  bool decode() {
+  bool decode(uint32_t now) {
     // ArduinoJson accepts single-quoted strings and stops at the closing brace.
     // Keep quotes in titles but reject non-JSON delimiters and trailing bytes.
     bool quoted = false, escaped = false;
@@ -104,10 +95,20 @@ class Receiver {
     for (size_t i = input.position; i < length; ++i)
       if (!std::strchr(" \t\r", line[i]))
         return false;
-    if (!doc["state"].is<const char *>() || !doc["volume"].is<int>() ||
-        !doc["title"].is<const char *>())
+    if (doc["rgb"].is<const char *>() && doc["cover"].is<const char *>()) {
+      auto id = doc["cover"].as<JsonString>();
+      auto data = doc["rgb"].as<JsonString>();
+      return id.size() == 8 && data.size() == 4 * Side && doc["row"].is<unsigned>() &&
+             cover.accept(id.c_str(), doc["row"].as<unsigned>(), data.c_str());
+    }
+    if (!doc["state"].is<const char *>() || !doc["volume"].is<int>())
       return false;
     Snapshot next;
+    next.rich = doc["v"].is<int>() && doc["v"].as<int>() == 2;
+    if (!next.rich && !doc["v"].isUnbound())
+      return false;
+    if (!next.rich && length > 383)
+      return false;
     const auto state = doc["state"].as<JsonString>();
     if (state.size() != std::strlen(state.c_str()))
       return false;
@@ -120,20 +121,40 @@ class Receiver {
     else
       return false;
     next.volume = doc["volume"].as<int>();
-    const auto title = doc["title"].as<JsonString>();
-    if (next.volume < 0 || next.volume > 100 || title.size() > MaxTitle)
-      return false;
-    for (size_t i = 0; i < title.size(); ++i) {
-      const auto c = title.c_str()[i];
-      if (c < 32 || c > 126)
+    auto label = [&](const char *name, Label &field) {
+      if (!doc[name].is<const char *>())
         return false;
-      next.title[i] = c;
+      auto value = doc[name].as<JsonString>();
+      return copyLabel(field, value.c_str(), value.size(), next.rich);
+    };
+    if (next.volume < 0 || next.volume > 100 || !label("title", next.title))
+      return false;
+    if (next.rich) {
+      if (!label("artist", next.artist) || !label("album", next.album) ||
+          !doc["art"].is<const char *>() || !doc["elapsed"].is<uint32_t>() ||
+          !doc["duration"].is<uint32_t>() || !doc["track"].is<uint32_t>() ||
+          !doc["count"].is<uint32_t>())
+        return false;
+      next.elapsed = doc["elapsed"].as<uint32_t>();
+      next.duration = doc["duration"].as<uint32_t>();
+      next.track = doc["track"].as<uint32_t>();
+      next.count = doc["count"].as<uint32_t>();
+      auto art = doc["art"].as<JsonString>();
+      if (art.size()) {
+        if (art.size() != 8 || !hexString(art.c_str(), 8))
+          return false;
+        if (next.active())
+          std::memcpy(next.art, art.c_str(), 9);
+      }
     }
+    cover.select(next.art);
+    last = now;
     current = next;
     return true;
   }
 
 public:
+  Cover cover;
   bool feed(char c, uint32_t now) {
     if (c != '\n') {
       if (length < sizeof line)
@@ -142,9 +163,7 @@ public:
         overflow = true;
       return false;
     }
-    const bool valid = !overflow && decode();
-    if (valid)
-      last = now;
+    const bool valid = !overflow && decode(now);
     length = 0;
     overflow = false;
     return valid;
@@ -153,10 +172,11 @@ public:
     length = 0;
     overflow = false;
     current = {};
+    cover.select("");
   }
   const Snapshot &snapshot(uint32_t now) {
     if (current.state != State::Waiting && now - last >= OfflineMs)
-      current = {};
+      disconnect();
     return current;
   }
 };

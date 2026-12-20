@@ -11,7 +11,7 @@ from pathlib import Path
 import json
 from jsonschema import Draft202012Validator
 
-for direction in ("event","status"):
+for direction in ("event","status","row"):
     schema = json.loads(Path(f"protocol/{direction}.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema)
@@ -20,5 +20,5 @@ for direction in ("event","status"):
         assert lines
         for line in lines:
             assert validator.is_valid(json.loads(line)) == (result == "valid"), line
-print("Host simulations and both JSON Schemas passed")
+print("Host simulations and all JSON Schemas passed")
 PY
