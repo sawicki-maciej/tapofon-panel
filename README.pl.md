@@ -96,7 +96,8 @@ i około 8 GB wolnego miejsca. Skrypty nie zapisują urządzenia. Dwie kompilacj
 tego samego commita na tym samym typie procesora dają identyczny plik
 `tapofon-panel.merged.bin`, więc `SHA256SUMS` możesz porównać z kompilacją GitHub
 Actions (x86-64). Kompilacja na ARM różni się od niej 65 bajtami: skrótem pliku
-ELF i zależnymi od niego sumami kontrolnymi. Program jest ten sam.
+ELF i zależnymi od niego sumami kontrolnymi. Program jest ten sam. W kopii bez Gita
+ustaw `SOURCE_DATE_EPOCH`, inaczej kompilacja zapisze bieżący czas.
 
 Przypięte biblioteki dają 39 ostrzeżeń kompilatora, pliki tego projektu żadnego.
 Po aktualizacji wersji porównaj: 38 brakujących inicjalizatorów w nagłówkach SDK
