@@ -113,16 +113,28 @@ int main() {
   assert(link.update(false, 1004) == Change::Lost && !link.online());
   assert(link.update(false, 1005) == Change::None);
   assert(link.update(true, 1006) == Change::Opened);
-  Knob knob(0);
-  Event turn = Event::None;
-  for (auto ab : {2, 3, 1, 0})
-    turn = knob.rotate(ab, 1);
-  assert(turn == Event::Up);
-  for (auto ab : {1, 3, 2, 0})
-    turn = knob.rotate(ab, 1);
-  assert(turn == Event::Down);
-  for (auto ab : {1, 0, 3, 0, 1, 0})
-    assert(knob.rotate(ab, 1) == Event::None);
+  Knob knob;
+  // Net number of clicks for a series of contact states.
+  auto turn = [&](const std::vector<int> &states, int direction = 1) {
+    int sum = 0;
+    for (int ab : states) {
+      auto event = knob.rotate(ab, direction);
+      sum += event == Event::Up ? 1 : event == Event::Down ? -1 : 0;
+    }
+    return sum;
+  };
+  // The first rest position is only the start, also if the ring was held between two clicks.
+  assert(turn({1, 1, 3, 3}) == 0);
+  // One click each: from both contacts open to both closed, and on to both open.
+  assert(turn({1, 1, 0, 0}) == 1 && turn({2, 3}) == 1);
+  assert(turn({2, 0}) == -1 && turn({1, 3}) == -1);
+  assert(turn({1, 0, 2, 3, 1, 0}, -1) == -3 && turn({1, 3, 2, 0, 1, 3}, -1) == 3);
+  // Contact bounce and half a click forth and back are not a click, in both rest positions.
+  assert(turn({1, 3, 1, 3, 2, 3}) == 0);
+  assert(turn({1, 3, 1, 0, 1, 0}) == 1 && turn({2, 0, 2, 0, 1, 0}) == 0);
+  // A missed state between two clicks costs nothing: the ring goes on the way it went.
+  assert(turn({3, 0, 2, 3, 0}) == 4);
+  assert(turn({1, 3, 0, 3, 2, 0}) == -4);
   assert(knob.button(true, 10) == Event::None);
   assert(knob.button(false, 15) == Event::None);
   assert(knob.button(true, 20) == Event::None);

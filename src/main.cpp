@@ -1,5 +1,6 @@
 #include "board/display.hpp"
 #include "controls.hpp"
+#include <atomic>
 #include <cstdio>
 #include <hal/usb_serial_jtag_ll.h>
 
@@ -13,7 +14,8 @@ constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "
                Playing[] = "GRA", Paused[] = "PAUZA", Volume[] = "Głośność";
 board::Screen screen;
 Receiver receiver;
-Knob knob(0);
+Knob knob;
+std::atomic<int> clicks{0};
 Overlay overlay;
 Link usb;
 
@@ -187,6 +189,12 @@ void resume(uint32_t now) {
   usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
   idle = now;
 }
+// Drawing can hold up the loop for longer than a click of a fast turn, so a timer reads the ring.
+void readRing() {
+  const Event event = knob.rotate(board::channels(), board::Direction);
+  if (event != Event::None)
+    clicks += event == Event::Up ? 1 : -1;
+}
 } // namespace
 
 void setup() {
@@ -196,8 +204,10 @@ void setup() {
   Serial.setTxTimeoutMs(1);
   screen.powerOn();
   screen.setSwapBytes(true);
-  knob = Knob(board::channels());
   paint(receiver.snapshot(millis()), false);
+  auto *timer = timerBegin(1000000);
+  timerAttachInterrupt(timer, readRing);
+  timerAlarm(timer, 1000, true, 0);
   enableLoopWDT();
 }
 
@@ -212,10 +222,10 @@ void loop() {
     Serial.flush();
     Serial.flush();
   }
-  Event turn = knob.rotate(board::channels(), board::Direction);
-  if (turn != Event::None) {
+  if (const int turned = clicks.exchange(0)) {
     overlay.turn(now);
-    send(encode(turn));
+    for (int i = 0; i < std::abs(turned); ++i)
+      send(encode(turned > 0 ? Event::Up : Event::Down));
   }
   if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click)
     send(encode(Event::Click));
