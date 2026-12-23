@@ -110,4 +110,8 @@ Tests run the firmware parser, encoder and button logic with sanitizers plus
 shared schema fixtures. The build downloads ESP32 core 3.3.2, ArduinoJson 7.4.2
 and a checksum-pinned Elecrow LovyanGFX fork. It verifies both ESP image
 digests, app partition, offsets and merged size. Neither script writes a board.
+Two builds of one commit on the same type of processor give the same
+`tapofon-panel.merged.bin`, so you can compare `SHA256SUMS` with the build of
+GitHub Actions on x86-64. A build on ARM differs from it in 65 bytes: the digest
+of the ELF file and the checksums that depend on it. The program is the same.
 See [NOTICE](NOTICE.md) and [MIT licence](LICENSE).
