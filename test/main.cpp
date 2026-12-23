@@ -1,4 +1,5 @@
 #include "controls.hpp"
+#include "light.hpp"
 #include <cassert>
 #include <fstream>
 #include <string>
@@ -145,4 +146,61 @@ int main() {
   assert(knob.button(false, 170) == Event::None);
   assert(knob.button(true, 200) == Event::None);
   assert(knob.button(true, 240) == Event::Click);
+  // The backlight. Start close to the end of the millisecond counter to cover its wrap.
+  uint32_t now = UINT32_MAX - 100000;
+  Light light(now);
+  // Runs the loop for a while and returns the light at the end. It may only rise if told so.
+  auto wait = [&](uint32_t ms, bool music, bool rises = false) {
+    float before = light.update(music, now), after = before;
+    for (uint32_t i = 0; i < ms; ++i) {
+      after = light.update(music, ++now);
+      assert(after >= 0 && after <= 1 && (rises ? after >= before : after <= before));
+      before = after;
+    }
+    return after;
+  };
+  // A start without music comes on dimmed and goes dark after four minutes.
+  const float dim = wait(300, false, true);
+  assert(dim > 0.1f && dim < 0.15f);
+  assert(wait(239699, false) == dim);
+  assert(wait(1000, false) < dim);
+  assert(wait(1600, false) == 0);
+  // The first movement in the dark only wakes the screen, however long the turn is.
+  assert(!light.touch(false, now));
+  assert(wait(100, false, true) > 0);
+  for (int i = 0; i < 20; ++i) {
+    assert(!light.touch(false, now));
+    wait(90, false, true);
+  }
+  assert(wait(210, false, true) == 1);
+  assert(light.touch(false, now));
+  // Dimmed 40 seconds after the last use, dark four minutes after it.
+  assert(wait(39999, false) == 1);
+  assert(wait(1501, false) == dim);
+  assert(light.touch(false, now));
+  assert(wait(200, false, true) == 1);
+  assert(wait(239800, false) == dim);
+  // The screen can still be seen while it goes dark. A press then works at once.
+  assert(wait(1000, false) > 0);
+  assert(light.touch(true, now));
+  assert(wait(200, false, true) == 1);
+  assert(wait(242300, false) == 0);
+  // In the dark a second press counts at once, but a slip of the ring belongs to the press.
+  for (const bool first : {true, false})
+    for (const bool second : {true, false}) {
+      assert(!light.touch(first, now));
+      wait(100, false, true);
+      assert(light.touch(second, now) == (first && second));
+      assert(wait(300, false, true) == 1);
+      assert(wait(242200, false) == 0);
+    }
+  // Weeks later it is still dark. Music wakes it and keeps it bright. The time runs from its end.
+  now += UINT32_MAX - 1000;
+  assert(wait(2000, false) == 0);
+  now += UINT32_MAX / 2;
+  assert(wait(300, true, true) == 1);
+  assert(wait(3600000, true) == 1 && light.touch(false, now));
+  assert(wait(39999, false) == 1);
+  assert(wait(1501, false) == dim);
+  assert(wait(300, true, true) == 1);
 }

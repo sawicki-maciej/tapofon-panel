@@ -1,5 +1,6 @@
 #include "board/display.hpp"
 #include "controls.hpp"
+#include "light.hpp"
 #include <atomic>
 #include <cstdio>
 #include <hal/usb_serial_jtag_ll.h>
@@ -16,6 +17,7 @@ board::Screen screen;
 Receiver receiver;
 Knob knob;
 std::atomic<int> clicks{0};
+Light light(0);
 Overlay overlay;
 Link usb;
 
@@ -209,6 +211,7 @@ void setup() {
   screen.powerOn();
   screen.setSwapBytes(true);
   paint(receiver.snapshot(millis()), false);
+  light = Light(millis());
   auto *timer = timerBegin(1000000);
   timerAttachInterrupt(timer, readRing);
   timerAlarm(timer, 1000, true, 0);
@@ -226,12 +229,13 @@ void loop() {
     Serial.flush();
     Serial.flush();
   }
-  if (const int turned = clicks.exchange(0)) {
+  const int turned = clicks.exchange(0);
+  if (turned && light.touch(false, now)) {
     overlay.turn(now);
     for (int i = 0; i < std::abs(turned); ++i)
       send(encode(turned > 0 ? Event::Up : Event::Down));
   }
-  if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click)
+  if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click && light.touch(true, now))
     send(encode(Event::Click));
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();
@@ -249,5 +253,7 @@ void loop() {
     send(request);
   resume(now);
   paint(state, overlay.visible(now) && state.volume >= 0);
+  // After drawing: a dark screen lights up with the finished picture, and the fade does not jump.
+  screen.light(light.update(state.state == State::Play, millis()));
   yield();
 }

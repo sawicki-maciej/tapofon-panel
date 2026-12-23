@@ -17,6 +17,11 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
       same socket and check `journalctl -b -u tapofon-paneld` privately.
 - [ ] With the screen lit, cut the USB power for five seconds, five times. The picture
       must return every time. A working knob does not prove a working screen.
+- [ ] Stop the music and leave the knob alone. The screen dims after 40 seconds and goes
+      dark after four minutes, with the power LED off. Look at it in a dark room.
+- [ ] Turn the knob on the dark screen. It lights up and the volume stays as it was. The
+      next turn counts. Do the same with a press on the dark screen: playback stays as it
+      was until the next press. Music started by a card lights the screen too.
 - [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
       before closing the enclosure.
 

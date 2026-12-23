@@ -19,8 +19,9 @@ seconds without valid status the panel clears the display and returns to
 
 Panel to Pi records are at most 128 bytes. Each carries exactly one action.
 Clockwise is `{"step":1}`, counterclockwise is `{"step":-1}` and a debounced
-press is `{"click":true}`. Input is best effort, never replayed. The Pi owns
-volume and playback policy. Cover requests are described below.
+press is `{"click":true}`. Input is best effort, never replayed. The first turn
+or press on a dark screen only wakes it and is not sent. The Pi owns volume and
+playback policy. Cover requests are described below.
 
 ## Status
 

@@ -6,6 +6,7 @@ namespace board {
 // Elecrow 1.46-inch rotary, software V1.0. See the vendor references in NOTICE.md.
 constexpr int EncoderA = 45, EncoderB = 42, Button = 41, Direction = 1;
 constexpr int Backlight = 46, Indicator = 40, Rail1 = 1, Rail2 = 2;
+constexpr uint32_t FullDuty = 2480; // of 4096
 constexpr int Clock = 10, Data = 11, Command = 3, Select = 9, Reset = 14;
 constexpr int Size = 360;
 inline uint8_t channels() { return (digitalRead(EncoderA) << 1) | digitalRead(EncoderB); }
@@ -31,6 +32,7 @@ struct Controller final : lgfx::Panel_ST77961 {
 class Screen final : public lgfx::LGFX_Device {
   lgfx::Bus_SPI spi;
   Controller panel;
+  uint32_t duty = 0;
 
 public:
   void powerOn() {
@@ -67,8 +69,16 @@ public:
       if (panel.ready())
         break;
     }
-    ledcAttach(Backlight, 5000, 8);
-    ledcWrite(Backlight, 155);
+    ledcAttach(Backlight, 5000, 12);
+  }
+  // From 0 to 1. The green power LED goes out together with the screen.
+  void light(float share) {
+    const auto next = static_cast<uint32_t>(share * FullDuty + 0.5f);
+    if (next == duty)
+      return;
+    duty = next;
+    ledcWrite(Backlight, duty);
+    digitalWrite(Indicator, duty ? LOW : HIGH);
   }
 };
 } // namespace board

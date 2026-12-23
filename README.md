@@ -85,6 +85,14 @@ The service reconnects automatically. Run the [bench checklist](docs/bench.md).
 With a v2 Pi, the ring shows track progress. The screen displays the cover,
 title, artist, album, elapsed time, duration and queue position. Turning the
 knob shows volume for 2.2 seconds. With no art, a note appears in its place.
+
+While music plays the screen stays at full brightness. Without music it dims
+after 40 seconds and goes dark after four minutes, together with the green
+power LED. A second green LED belongs to the battery charger, and the firmware
+does not control it. Music, a turn or a press lights the screen again. The first
+turn or press on a dark screen only wakes it and changes nothing else. After a
+restart of the panel or the Pi the screen comes on dimmed.
+
 The panel supports printable ASCII and all Polish letters. Long labels clip
 at the edge. See the [library guide](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/library.md).
 
