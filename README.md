@@ -114,4 +114,10 @@ Two builds of one commit on the same type of processor give the same
 `tapofon-panel.merged.bin`, so you can compare `SHA256SUMS` with the build of
 GitHub Actions on x86-64. A build on ARM differs from it in 65 bytes: the digest
 of the ELF file and the checksums that depend on it. The program is the same.
+
+The pinned libraries give 39 compiler warnings, the files of this project none.
+When you update a pin, compare: 38 missing initializers in the SDK headers
+`gpspi_flash_ll.h` and `spimem_flash_ll.h`, and one deprecated call in
+`Bus_RGB.cpp` of LovyanGFX.
+
 See [NOTICE](NOTICE.md) and [MIT licence](LICENSE).

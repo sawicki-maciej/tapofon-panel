@@ -98,6 +98,11 @@ tego samego commita na tym samym typie procesora dają identyczny plik
 Actions (x86-64). Kompilacja na ARM różni się od niej 65 bajtami: skrótem pliku
 ELF i zależnymi od niego sumami kontrolnymi. Program jest ten sam.
 
+Przypięte biblioteki dają 39 ostrzeżeń kompilatora, pliki tego projektu żadnego.
+Po aktualizacji wersji porównaj: 38 brakujących inicjalizatorów w nagłówkach SDK
+`gpspi_flash_ll.h` i `spimem_flash_ll.h` oraz jedno przestarzałe wywołanie
+w `Bus_RGB.cpp` z LovyanGFX.
+
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
