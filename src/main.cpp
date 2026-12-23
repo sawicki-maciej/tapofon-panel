@@ -1,12 +1,14 @@
 #include "board/display.hpp"
 #include "controls.hpp"
 #include <cstdio>
+#include <hal/usb_serial_jtag_ll.h>
 
 namespace {
 using namespace tapofon;
 constexpr uint16_t Background = 0x0925, Paper = 0xff39, Accent = 0xfca9, Muted = 0x442f,
                    Detail = 0xa638;
 constexpr uint32_t Baud = 115200;
+constexpr int TxSize = 256;
 constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "Przyłóż kartę",
                Playing[] = "GRA", Paused[] = "PAUZA", Volume[] = "Głośność";
 board::Screen screen;
@@ -173,10 +175,23 @@ void send(const char *data) {
   if (usb.online() && Serial.availableForWrite() >= static_cast<int>(size))
     Serial.write(reinterpret_cast<const uint8_t *>(data), size);
 }
+// The USB driver can miss the interrupt that starts a transfer. The record then waits until
+// something else is sent. Start the transfer again, the way Serial.write() does.
+void resume(uint32_t now) {
+  static uint32_t idle = 0;
+  if (Serial.availableForWrite() == TxSize)
+    idle = now;
+  if (now - idle < 20)
+    return;
+  usb_serial_jtag_ll_txfifo_flush();
+  usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+  idle = now;
+}
 } // namespace
 
 void setup() {
   Serial.setRxBufferSize(8192);
+  Serial.setTxBufferSize(TxSize);
   Serial.begin(Baud);
   Serial.setTxTimeoutMs(1);
   screen.powerOn();
@@ -218,6 +233,7 @@ void loop() {
   char request[64];
   if (usb.online() && receiver.cover.request(request, now))
     send(request);
+  resume(now);
   paint(state, overlay.visible(now) && state.volume >= 0);
   yield();
 }
