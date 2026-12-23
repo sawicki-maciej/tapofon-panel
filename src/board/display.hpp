@@ -10,9 +10,27 @@ constexpr int Clock = 10, Data = 11, Command = 3, Select = 9, Reset = 14;
 constexpr int Size = 360;
 inline uint8_t channels() { return (digitalRead(EncoderA) << 1) | digitalRead(EncoderB); }
 
+// After a power cut the controller can lose the beginning of the first transmission. The library
+// sends the whole start-up list in it, so the commands arrive shifted or not at all. The screen
+// stays black, or it lights up without some of its settings. No-operations in a transmission of
+// their own take the loss.
+struct Controller final : lgfx::Panel_ST77961 {
+  bool init(bool reset) override {
+    if (!lgfx::Panel_Device::init(reset))
+      return false;
+    startWrite();
+    writeCommand(0, 1);
+    endWrite();
+    return lgfx::Panel_ST77961::init(false);
+  }
+  // The status after the start-up list: awake, on, 16-bit colour. It finds a screen that stayed
+  // asleep, not a missing setting. The exact word was read on one board.
+  bool ready() { return readCommand(0x09, 0, 4) == 0x00065380; }
+};
+
 class Screen final : public lgfx::LGFX_Device {
   lgfx::Bus_SPI spi;
-  lgfx::Panel_ST77961 panel;
+  Controller panel;
 
 public:
   void powerOn() {
@@ -44,7 +62,11 @@ public:
     geometry.invert = false;
     panel.config(geometry);
     setPanel(&panel);
-    init();
+    for (int i = 0; i < 5; ++i) {
+      init();
+      if (panel.ready())
+        break;
+    }
     ledcAttach(Backlight, 5000, 8);
     ledcWrite(Backlight, 155);
   }

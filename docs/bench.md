@@ -15,6 +15,8 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
       stopped playlist stays silent. Compare with `mpc status`.
 - [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the
       same socket and check `journalctl -b -u tapofon-paneld` privately.
+- [ ] With the screen lit, cut the USB power for five seconds, five times. The picture
+      must return every time. A working knob does not prove a working screen.
 - [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
       before closing the enclosure.
 
