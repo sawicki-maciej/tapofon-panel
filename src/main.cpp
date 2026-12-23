@@ -73,6 +73,10 @@ void label(const char *text, int baseline, int limit, uint16_t color, const lgfx
 }
 
 void icon() {
+  // The rounded corners may still show the last cover.
+  for (int x : {116, 232})
+    for (int y : {46, 162})
+      screen.fillRect(x, y, 12, 12, Background);
   screen.fillRoundRect(116, 46, 128, 128, 12, Muted);
   screen.fillRect(162, 89, 5, 45, Paper);
   screen.fillRect(201, 81, 5, 45, Paper);
