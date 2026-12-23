@@ -13,6 +13,7 @@ board::Screen screen;
 Receiver receiver;
 Knob knob(0);
 Overlay overlay;
+Link usb;
 
 // Reuse the bundled ASCII fonts. Anchor the Polish marks to the actual glyph
 // bearings and baseline, including the narrow lowercase l and both dotted Zs.
@@ -169,7 +170,7 @@ void paint(const Snapshot &next, bool showVolume) {
 }
 void send(const char *data) {
   auto size = std::strlen(data);
-  if (Serial && Serial.availableForWrite() >= static_cast<int>(size))
+  if (usb.online() && Serial.availableForWrite() >= static_cast<int>(size))
     Serial.write(reinterpret_cast<const uint8_t *>(data), size);
 }
 } // namespace
@@ -186,12 +187,16 @@ void setup() {
 }
 
 void loop() {
-  static bool connected = false;
   static uint32_t hello = 0;
-  bool online = bool(Serial);
-  if (!online && connected)
-    receiver.disconnect();
   uint32_t now = millis();
+  const auto change = usb.update(bool(Serial), now);
+  if (change == Link::Change::Lost) {
+    receiver.disconnect();
+    // Input is never replayed. Without a connection a flush discards the unsent records, but only
+    // up to the end of the ring buffer. The second one clears its beginning.
+    Serial.flush();
+    Serial.flush();
+  }
   Event turn = knob.rotate(board::channels(), board::Direction);
   if (turn != Event::None) {
     overlay.turn(now);
@@ -206,13 +211,12 @@ void loop() {
     receiver.feed(static_cast<char>(c), now);
   }
   const auto &state = receiver.snapshot(now);
-  if (online && !state.rich && (!connected || now - hello >= 1000)) {
+  if (usb.online() && !state.rich && (change == Link::Change::Opened || now - hello >= 1000)) {
     send("{\"panel\":2}\n");
     hello = now;
   }
-  connected = online;
   char request[64];
-  if (online && receiver.cover.request(request, now))
+  if (usb.online() && receiver.cover.request(request, now))
     send(request);
   paint(state, overlay.visible(now) && state.volume >= 0);
   yield();

@@ -10,6 +10,7 @@ constexpr size_t Side = 128;
 constexpr size_t Batch = 4;
 constexpr size_t MaxLine = 1023;
 constexpr uint32_t OfflineMs = 5000;
+constexpr uint32_t LossMs = 1000;
 using Label = char[MaxText * 2 + 1];
 
 enum class State { Waiting, Stop, Play, Pause };

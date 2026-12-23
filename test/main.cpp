@@ -101,6 +101,18 @@ int main() {
   huge.elapsed = UINT32_MAX - 1;
   huge.duration = UINT32_MAX;
   assert(huge.progressAngle() == 359);
+  // A false loss of a few milliseconds keeps the session. A lasting one ends it once.
+  using Change = Link::Change;
+  Link link;
+  assert(link.update(false, 0) == Change::None);
+  assert(link.update(true, UINT32_MAX - 5) == Change::Opened);
+  assert(link.update(false, UINT32_MAX - 2) == Change::None);
+  assert(link.update(false, 1) == Change::None);
+  assert(link.update(true, 4) == Change::None);
+  assert(link.update(false, 1003) == Change::None && link.online());
+  assert(link.update(false, 1004) == Change::Lost && !link.online());
+  assert(link.update(false, 1005) == Change::None);
+  assert(link.update(true, 1006) == Change::Opened);
   Knob knob(0);
   Event turn = Event::None;
   for (auto ab : {2, 3, 1, 0})
