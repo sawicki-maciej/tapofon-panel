@@ -1,18 +1,25 @@
 #include "board/display.hpp"
 #include "controls.hpp"
+#include "light.hpp"
 #include <cstdio>
+#include <hal/usb_serial_jtag_ll.h>
 
 namespace {
 using namespace tapofon;
 constexpr uint16_t Background = 0x0925, Paper = 0xff39, Accent = 0xfca9, Muted = 0x442f,
                    Detail = 0xa638;
 constexpr uint32_t Baud = 115200;
+constexpr int TxSize = 256;
 constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "Przyłóż kartę",
                Playing[] = "GRA", Paused[] = "PAUZA", Volume[] = "Głośność";
 board::Screen screen;
 Receiver receiver;
-Knob knob(0);
+Knob knob;
+Events events;
+Light light(0);
 Overlay overlay;
+Link usb;
+bool blank = true; // Nothing has been drawn since the start of the screen.
 
 // Reuse the bundled ASCII fonts. Anchor the Polish marks to the actual glyph
 // bearings and baseline, including the narrow lowercase l and both dotted Zs.
@@ -68,6 +75,10 @@ void label(const char *text, int baseline, int limit, uint16_t color, const lgfx
 }
 
 void icon() {
+  // The rounded corners may still show the last cover.
+  for (int x : {116, 232})
+    for (int y : {46, 162})
+      screen.fillRect(x, y, 12, 12, Background);
   screen.fillRoundRect(116, 46, 128, 128, 12, Muted);
   screen.fillRect(162, 89, 5, 45, Paper);
   screen.fillRect(201, 81, 5, 45, Paper);
@@ -85,9 +96,9 @@ void clockText(char (&out)[18], unsigned seconds) {
 
 void paint(const Snapshot &next, bool showVolume) {
   static Snapshot previous;
-  static bool first = true, hadCover = false, wasVolume = false;
+  static bool hadCover = false, wasVolume = false;
   bool active = next.active(), hasCover = receiver.cover.image() != nullptr;
-  bool reset = first || active != previous.active() || (!active && next.state != previous.state);
+  bool reset = blank || active != previous.active() || (!active && next.state != previous.state);
   bool changed = reset || next.state != previous.state;
   bool art = reset || hasCover != hadCover || std::strcmp(next.art, previous.art) != 0;
   bool metadata = reset || std::strcmp(previous.title, next.title) ||
@@ -163,42 +174,71 @@ void paint(const Snapshot &next, bool showVolume) {
   }
   screen.endWrite();
   previous = next;
-  first = false;
+  blank = false;
   hadCover = hasCover;
   wasVolume = showVolume;
 }
 void send(const char *data) {
   auto size = std::strlen(data);
-  if (Serial && Serial.availableForWrite() >= static_cast<int>(size))
+  if (usb.online() && Serial.availableForWrite() >= static_cast<int>(size))
     Serial.write(reinterpret_cast<const uint8_t *>(data), size);
+}
+// The USB driver can miss the interrupt that starts a transfer. The record then waits until
+// something else is sent. Start the transfer again, the way Serial.write() does.
+void resume(uint32_t now) {
+  static uint32_t idle = 0;
+  if (Serial.availableForWrite() == TxSize)
+    idle = now;
+  if (now - idle < 20)
+    return;
+  usb_serial_jtag_ll_txfifo_flush();
+  usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+  idle = now;
+}
+// Drawing can hold up the loop for longer than a click of a fast turn, and a start of the screen
+// for longer than a press. So a timer reads the knob.
+void readKnob() {
+  for (const Event event : {knob.rotate(board::channels(), board::Direction),
+                            knob.button(digitalRead(board::Button) == LOW, millis())})
+    if (event != Event::None)
+      events.push(event);
 }
 } // namespace
 
 void setup() {
   Serial.setRxBufferSize(8192);
+  Serial.setTxBufferSize(TxSize);
   Serial.begin(Baud);
   Serial.setTxTimeoutMs(1);
   screen.powerOn();
   screen.setSwapBytes(true);
-  knob = Knob(board::channels());
   paint(receiver.snapshot(millis()), false);
+  light = Light(millis());
+  auto *timer = timerBegin(1000000);
+  timerAttachInterrupt(timer, readKnob);
+  timerAlarm(timer, 1000, true, 0);
   enableLoopWDT();
 }
 
 void loop() {
-  static bool connected = false;
   static uint32_t hello = 0;
-  bool online = bool(Serial);
-  if (!online && connected)
-    receiver.disconnect();
   uint32_t now = millis();
-  Event turn = knob.rotate(board::channels(), board::Direction);
-  if (turn != Event::None) {
-    overlay.turn(now);
-    send(encode(turn));
+  const auto change = usb.update(bool(Serial), now);
+  if (change == Link::Change::Lost) {
+    receiver.disconnect();
+    // Input is never replayed. Without a connection a flush discards the unsent records, but only
+    // up to the end of the ring buffer. The second one clears its beginning.
+    Serial.flush();
+    Serial.flush();
   }
-  if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click)
-    send(encode(Event::Click));
+  for (Event event = events.pop(); event != Event::None; event = events.pop()) {
+    const bool press = event == Event::Click;
+    if (!light.touch(press, now))
+      continue;
+    if (!press)
+      overlay.turn(now);
+    send(encode(event));
+  }
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();
     if (c < 0)
@@ -206,14 +246,19 @@ void loop() {
     receiver.feed(static_cast<char>(c), now);
   }
   const auto &state = receiver.snapshot(now);
-  if (online && !state.rich && (!connected || now - hello >= 1000)) {
+  if (usb.online() && !state.rich && (change == Link::Change::Opened || now - hello >= 1000)) {
     send("{\"panel\":2}\n");
     hello = now;
   }
-  connected = online;
   char request[64];
-  if (online && receiver.cover.request(request, now))
+  if (usb.online() && receiver.cover.request(request, now))
     send(request);
+  resume(now);
+  // Not during a turn, because the pause of a start would make two turns of it.
+  if (light.rests(now))
+    blank = screen.revive(now);
   paint(state, overlay.visible(now) && state.volume >= 0);
+  // After drawing: a dark screen lights up with the finished picture, and the fade does not jump.
+  screen.light(light.update(state.state == State::Play, millis()));
   yield();
 }

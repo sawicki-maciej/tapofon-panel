@@ -180,4 +180,24 @@ public:
     return current;
   }
 };
+
+// The USB driver reports losses of a few milliseconds that never happened. The chip and the host
+// count milliseconds on separate clocks, and the driver misses frames whenever the two drift past
+// each other (espressif/esp-idf#19360). Only a loss that lasts ends the session.
+class Link {
+  bool up = false;
+  uint32_t seen = 0;
+
+public:
+  enum class Change { None, Opened, Lost };
+  Change update(bool online, uint32_t now) {
+    if (online)
+      seen = now;
+    if (online == up || (!online && now - seen < LossMs))
+      return Change::None;
+    up = online;
+    return up ? Change::Opened : Change::Lost;
+  }
+  bool online() const { return up; }
+};
 } // namespace tapofon

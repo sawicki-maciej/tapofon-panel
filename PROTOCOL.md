@@ -12,13 +12,16 @@ Never log on the wire.
 The Pi opens in v1. A v2 panel sends `{"panel":2}` on connection and repeats
 about once a second until it receives a v2 snapshot. This is safe with a v1 Pi
 which ignores that request. A v2 Pi keeps sending v1 to older panels.
-Losing the connection resets negotiation. After five seconds without valid
-status the panel clears the display and returns to “Czekam na Pi”.
+Losing the connection resets negotiation. The panel ignores a loss shorter than
+a second, because its USB driver reports some that never happened. After five
+seconds without valid status the panel clears the display and returns to
+“Czekam na Pi”.
 
 Panel to Pi records are at most 128 bytes. Each carries exactly one action.
 Clockwise is `{"step":1}`, counterclockwise is `{"step":-1}` and a debounced
-press is `{"click":true}`. Input is best effort, never replayed. The Pi owns
-volume and playback policy. Cover requests are described below.
+press is `{"click":true}`. Input is best effort, never replayed. The first turn
+or press on a dark screen only wakes it and is not sent. The Pi owns volume and
+playback policy. Cover requests are described below.
 
 ## Status
 
