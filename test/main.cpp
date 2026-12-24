@@ -28,6 +28,8 @@ int main() {
   assert(events[0] + "\n" == encode(Event::Up));
   assert(events[1] + "\n" == encode(Event::Down));
   assert(events[2] + "\n" == encode(Event::Click));
+  assert(events[6] + "\n" == encode(Event::Left));
+  assert(events[7] + "\n" == encode(Event::Right));
   auto valid = fixtures("status.valid");
   for (auto &s : valid)
     assert(send(s));
