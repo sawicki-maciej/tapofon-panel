@@ -138,8 +138,8 @@ If one of the two fails, repeat both. If both have succeeded, start the service 
 `systemctl start tapofon-paneld`.
 
 Do not add `--after no-reset`. The panel then stays in the flashing helper with a dark
-screen, although `tapofon-paneld` is active. `esptool --after hard-reset flash-id`
-starts the firmware again.
+screen, although `tapofon-paneld` is active. With the service stopped,
+`esptool --after hard-reset flash-id` starts the firmware again.
 
 ## Develop on Linux
 

@@ -132,8 +132,8 @@ Jeśli jedno z dwóch poleceń się nie uda, powtórz oba. Gdy oba się udadzą,
 `systemctl start tapofon-paneld`.
 
 Nie dodawaj `--after no-reset`. Panel zostaje wtedy w programie do wgrywania z ciemnym
-ekranem, choć `tapofon-paneld` działa. Program panelu uruchomi ponownie
-`esptool --after hard-reset flash-id`.
+ekranem, choć `tapofon-paneld` działa. Przy zatrzymanej usłudze program panelu uruchomi
+ponownie `esptool --after hard-reset flash-id`.
 
 ## Kompilacja w Linuksie
 

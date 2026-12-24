@@ -114,10 +114,10 @@ seen yet how B recovers from a start that really failed.
 ### Open, for a person at the panel
 
 - Read the revision printed on the board.
-- Look at the text “Czekam na Pi”, all Polish letters, long labels, the colours and the
-  orientation of the reference cover, the note tile, the ring on pause and at a new
-  track, and the art 2.2 seconds after a turn. A person has read “Przyłóż kartę” on B
-  after waking the dark screen.
+- Look at all Polish letters, long labels, the colours and the orientation of the
+  reference cover, the note tile, the ring on pause and at a new track, and the art 2.2
+  seconds after a turn. A person has seen both waiting texts, “Czekam na Pi” on a bench
+  build of 2026-12-23 and “Przyłóż kartę” on B.
 - Pull the cable five times with the screen lit. Switch the player off and on.
 - Turn, press and hold the knob with this firmware, also on the dark screen.
 - Look at the dark panel in a dark room, with the LED of the battery charger.
