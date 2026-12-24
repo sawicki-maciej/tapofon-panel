@@ -1,7 +1,8 @@
 # Panel bench record
 
 Record date, Git commit, board revision, flash size, host version and pass/fail.
-Omit serial numbers, addresses and backups. All physical checks are pending.
+Omit serial numbers, addresses and backups. Repeat the list for a new board and after
+a change of the firmware. Results are at the end.
 
 - [ ] Verify and save a factory backup before writing. Confirm the new image by readback.
 - [ ] USB power without a player shows “Czekam na Pi”.
@@ -33,3 +34,86 @@ Omit serial numbers, addresses and backups. All physical checks are pending.
 - [ ] Turn the knob during a transfer. After 2.2 seconds the art should return.
       Unplug the USB cable mid-transfer and check full recovery on reconnect.
 - [ ] Try a legacy Pi. Confirm an ASCII title and working buttons without artwork.
+
+## 2026-12-23 and 24: first installation
+
+- Board: CrowPanel 1.46", ESP32-S3 revision v0.2, 16 MB flash. The revision printed on
+  the board has not been read yet.
+- Firmware A: the source of `f4f8bd5`, image SHA-256
+  `cbc638d74c23c70751a1ad377a8a6b93af75e5f3aa60ba108818f911312470b8`
+- Firmware B: the source of `17e96dc`, image SHA-256
+  `d7340d093870328c11b6e1b468156cd688770203dc8f9ece1bfd1cf67e001131`
+- Bench builds of A and B add counters and simulated contacts of the knob.
+- Tools: Arduino CLI 1.3.1, ESP32 core 3.3.2, esptool 5.2.0, OpenOCD 0.12.0
+- Player: Raspberry Pi 5 Model B Rev 1.0, tapofon-pi5 `e9c3835` with a knob range of 0
+  to 80% of the player's volume. In most checks of A and in all of B a test program took
+  the part of the player.
+
+### On the device
+
+Nobody looked at the glass during these checks. "Awake" is the answer of the display
+controller. Dimmed and dark are values of the backlight output. Turns with firmware A
+and B were written into the program, and so were presses close to a turn. Other presses
+pulled the contact of the button to ground. In rows marked "player" a test program took
+the part of the panel.
+
+| Check | Firmware | Result |
+|---|---|---|
+| Factory backup | | read before the first write and compared with the chip |
+| New image | A | all 16 MB compared with the chip, equal |
+| New application | B | compared with the chip, equal |
+| Status examples, limits, lost rows, wrong checksums, timeouts, reset | A, B | 30 of 30 checks passed |
+| Old protocol without artwork | A, B | status accepted, presses and turns sent, no cover requested |
+| Direction, by hand | bench A | clockwise sends +1 |
+| Clicks of the ring by hand, slow and fast | bench A | 99 of 99 sent, down to 8 ms apart |
+| Clicks, 20 to 333 a second, half of them during cover transfers | bench A | 8,000 of 8,000 sent |
+| Clicks in random directions, 50 to 333 a second, and presses, half of them during cover transfers | bench B¹ | 7,300 of 7,300 clicks and 250 of 250 presses in their order |
+| Volume limits | player | stop at 0 and 80% of the player, shown as 0 and 100 |
+| Press | A | 6 of 6 toggled pause |
+| Press, compared with `mpc status` | player | toggles pause, silent with a stopped or empty queue |
+| Press held for 10 seconds | A, B | one record, no repeat |
+| USB data or port power off by software for 3 to 4 seconds during playback | A | the player's clock goes on, the panel returns with the cover. Nobody listened |
+| Connector at the panel pulled by hand for 3 min 39 s, music paused | A | the session returned by itself |
+| Port power off for 0.3 to 60 seconds | A | awake after 15 of 15 cuts |
+| Port power off for 5 seconds with a bright, dimmed and dark screen | B | awake after 9 of 9 cuts, the next click and press sent |
+| Port power off for 5 seconds in the middle of a cover | A, B | 3 of 3 each: the whole cover again |
+| Display put to sleep or reset by a command | bench B¹ | started again once after 10 of 10, the session was kept. The colours read back had the same shares as before |
+| Display put to sleep by a command on a dark screen | B | started again with the light off, the next press lights it |
+| 12 clicks and a press during such a start | bench B¹ | 8 of 8 times all sent in their order |
+| Status of the display, read between drawings | bench B¹ | 1,042,500 answers, none wrong |
+| No music | A, B | dims after 40 seconds, dark with the power LED off after four minutes |
+| Dark screen | B | the first turn and the first press only wake it, the next ones count. A second press counts at once, also after a slip of the ring |
+| Restart of the Pi | A | the panel returns by itself, dimmed, and goes dark later |
+| Watchdog | bench A | a build that hangs on demand restarted by itself after 5 seconds and took the next status |
+
+¹ Before the last changes of the rule for the dark screen and of the longest pause between
+two looks at the display.
+
+After a power cut the first start of the display failed in some hours and not in others.
+With the start-up of `e674146` 17 of 17 cuts left the screen black in the evening, later
+1 of 4, and none of 11 in a bench build of B. So nobody has seen yet how B recovers from
+a start that really failed.
+
+### Simulated
+
+- The whole program with the USB driver of the core, 150 hours of random playback with
+  363 connection losses: all 25,873 clicks and 1,405 presses had the right effect once.
+  Firmware B, 24 hours with 62 losses: 3,504 clicks and 178 presses, all right.
+- Firmware B, clicks in random directions while the program draws up to ten times slower:
+  14,400 of 14,400 in their order. A lost clicks in 438 of 720 turns.
+- Firmware B with a display that fails up to nine starts or loses its state later: it
+  comes on, and every pixel is right. One wrong answer of the display has no effect. If
+  all its answers are wrong, a working screen blinks once in five minutes.
+- Recordings of real turns replayed: 402 of 402 clicks counted, `e674146` counts 197.
+
+### Open, for a person at the panel
+
+- Read the revision printed on the board.
+- Look at both waiting texts, all Polish letters, long labels, the colours and the
+  orientation of the reference cover, the note tile, the ring on pause and at a new
+  track, and the art 2.2 seconds after a turn.
+- Pull the cable five times with the screen lit. Switch the player off and on.
+- Turn, press and hold the knob with this firmware, also on the dark screen.
+- Look at the dark panel in a dark room, with the LED of the battery charger.
+- Compare title, artist and album with MPD.
+- Everything with a card. The reader was not connected.
