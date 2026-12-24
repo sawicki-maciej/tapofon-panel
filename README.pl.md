@@ -88,11 +88,12 @@ systemctl status tapofon-paneld
 Sprawdź tytuł, obrót w obie strony i klik. Po odłączeniu panelu muzyka ma grać dalej.
 Po ponownym podłączeniu stan powinien wrócić sam. [Lista prób](docs/bench.md).
 
-Gdy gra muzyka, ekran świeci pełną jasnością. Bez muzyki przygasa po 40 sekundach,
-a po czterech minutach gaśnie razem z zieloną diodą zasilania. Druga zielona dioda
-należy do ładowarki akumulatora i program nią nie steruje. Muzyka, obrót lub klik
-zapala ekran ponownie. Pierwszy obrót lub klik przy ciemnym ekranie tylko go budzi
-i niczego więcej nie zmienia. Po restarcie panelu lub Pi ekran zapala się przygaszony.
+Gdy gra muzyka, ekran świeci pełną jasnością. Po 40 sekundach bez muzyki i bez
+dotykania gałki przygasa, a po czterech minutach gaśnie razem z zieloną diodą
+zasilania. Druga zielona dioda należy do ładowarki akumulatora i program nią nie
+steruje. Muzyka, obrót lub klik zapala ekran ponownie. Pierwszy obrót lub klik przy
+ciemnym ekranie tylko go budzi i niczego więcej nie zmienia. Po restarcie panelu
+lub Pi ekran zapala się przygaszony.
 
 ## Kompilacja w Linuksie
 
