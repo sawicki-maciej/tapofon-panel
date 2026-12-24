@@ -7,7 +7,7 @@
 #include "media.hpp"
 
 namespace tapofon {
-enum class Event { None, Up, Down, Click };
+enum class Event { None, Up, Down, Click, Left, Right };
 inline const char *encode(Event event) {
   switch (event) {
   case Event::Up:
@@ -16,6 +16,10 @@ inline const char *encode(Event event) {
     return "{\"step\":-1}\n";
   case Event::Click:
     return "{\"click\":true}\n";
+  case Event::Left:
+    return "{\"swipe\":-1}\n";
+  case Event::Right:
+    return "{\"swipe\":1}\n";
   default:
     return "";
   }

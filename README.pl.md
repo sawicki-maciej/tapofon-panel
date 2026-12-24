@@ -3,6 +3,8 @@
 [English](README.md) · [Odtwarzacz Pi 5](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/README.pl.md) · [Obudowa](https://github.com/sawicki-maciej/tapofon-case/blob/main/README.pl.md) · [Protokół](PROTOCOL.md)
 
 Panel pokazuje stan, tytuł i głośność. Obrót zmienia poziom, klik pauzuje lub wznawia.
+Przesunięcie palcem przez środek ekranu w lewo włącza następny utwór, w prawo poprzedni.
+Powolne się nie liczy, bo palec może się przesunąć także przy kliknięciu.
 Zacznij od odtworzenia utworu z karty na Pi. Jeden kabel USB do transmisji danych
 zasila panel i przekazuje komunikaty.
 Z odtwarzaczem v2 widać okładkę, tytuł, wykonawcę, album, czas, długość
@@ -12,9 +14,11 @@ polskie litery i skraca długie napisy do szerokości ekranu.
 [Przygotowanie biblioteki](https://github.com/sawicki-maciej/tapofon-pi5/blob/main/docs/library.pl.md).
 
 Możesz najpierw zaktualizować dowolną stronę. Starszy Pi przekazuje tylko
-stan, głośność i tytuł z uproszczonymi literami. Dotyk pozostaje wyłączony.
+stan, głośność i tytuł z uproszczonymi literami. Pi, który nie zna przesunięć,
+pomija je.
 
-**Brak prób na fizycznym panelu.** Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
+**Program sprawdzono na jednej płytce.** Wyniki i to, co zostało do sprawdzenia, są
+w [liście prób](docs/bench.md). Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
 i [piny](src/board/display.hpp). Producent przypisuje oprogramowanie V1.0 do płytek
 V1.0–V1.2. Wymagany jest ESP32-S3R8 z 16 MB flash, 8 MB OPI PSRAM, sprzętowym
 USB CDC i wyświetlaczem ST77961 360×360. Przy rozbieżności nie zapisuj pamięci.
@@ -89,11 +93,11 @@ Sprawdź tytuł, obrót w obie strony i klik. Po odłączeniu panelu muzyka ma g
 Po ponownym podłączeniu stan powinien wrócić sam. [Lista prób](docs/bench.md).
 
 Gdy gra muzyka, ekran świeci pełną jasnością. Po 40 sekundach bez muzyki i bez
-dotykania gałki przygasa, a po czterech minutach gaśnie razem z zieloną diodą
-zasilania. Druga zielona dioda należy do ładowarki akumulatora i program nią nie
-steruje. Muzyka, obrót lub klik zapala ekran ponownie. Pierwszy obrót lub klik przy
-ciemnym ekranie tylko go budzi i niczego więcej nie zmienia. Po restarcie panelu
-lub Pi ekran zapala się przygaszony.
+dotykania gałki lub ekranu przygasa, a po czterech minutach gaśnie razem z zieloną
+diodą zasilania. Druga zielona dioda należy do ładowarki akumulatora i program nią
+nie steruje. Muzyka, dotyk, obrót lub klik zapala ekran ponownie. Pierwszy dotyk,
+obrót lub klik przy ciemnym ekranie tylko go budzi i niczego więcej nie zmienia.
+Po restarcie panelu lub Pi ekran zapala się przygaszony.
 
 ## Kompilacja w Linuksie
 

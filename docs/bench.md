@@ -14,6 +14,9 @@ a change of the firmware. Results are at the end.
       Direction to -1 in src/board/display.hpp and rebuild. Verify the volume limits configured on the Pi.
 - [ ] Confirm a single press toggles pause, a held press does not repeat and a
       stopped playlist stays silent. Compare with `mpc status`.
+- [ ] Swipe across the middle of the screen in both directions, in about half a second and
+      fast. Each swipe changes the track once, to the left to the next one. Turn the knob
+      with the fingers on the edge of the glass and press the screen. The track must stay.
 - [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the
       same socket and check `journalctl -b -u tapofon-paneld` privately.
 - [ ] With the screen lit, cut the USB power for five seconds, five times. The picture
@@ -21,8 +24,9 @@ a change of the firmware. Results are at the end.
 - [ ] Stop the music and leave the knob alone. The screen dims after 40 seconds and goes
       dark after four minutes, with the power LED off. Look at it in a dark room.
 - [ ] Turn the knob on the dark screen. It lights up and the volume stays as it was. The
-      next turn counts. Do the same with a press on the dark screen: playback stays as it
-      was until the next press. Music started by a card lights the screen too.
+      next turn counts. Do the same with a press and with a swipe on the dark screen:
+      playback stays as it was until the next one. Music started by a card lights the
+      screen too.
 - [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
       before closing the enclosure.
 
@@ -118,3 +122,47 @@ seen yet how B recovers from a start that really failed.
 - Look at the dark panel in a dark room, with the LED of the battery charger.
 - Compare title, artist and album with MPD.
 - Everything with a card. The reader was not connected.
+
+## 2026-12-24: swipes
+
+- The same board and tools. The player ran the program of the tapofon-pi5 branch
+  `swipe-between-tracks` and played music.
+- Firmware C: the source of `b648621`, application SHA-256
+  `cf8eed8e722fc4d8d9bfa372590975e5be541f0c517d909a400bad759f24c219`. Written over USB and
+  compared with the chip. The bootloader and the partition table stayed the same.
+- Bench builds C1 and C2 send the readings of the touch controller. C1 had neither the rule
+  for the middle of the screen nor the one for quick strokes, C2 had the first of them. The
+  bench build of C holds the data line itself after a missing acknowledge and lets go when
+  the reset pin of the controller goes low.
+
+### On the device, by hand
+
+| Check | Firmware | Result |
+|---|---|---|
+| Touch controller | C1, C2 | answers as CST816D, 109,446 readings without a miss, 1.4 ms at most |
+| Strokes across the screen | C1 | 12 of 12, each changed the track once in the right direction. The new title came after 0.2 to 0.9 seconds |
+| Strokes across the screen | C2 | 5 of 6. The missing one was 18 pixels long and gone after 30 ms |
+| Flicks as short and quick as possible | C2 | 3 of 16 |
+| Taps | C2 | 10 of 10 were no swipe |
+| Turns with fingers on the glass, up to 27 mm along the edge | C2 | no swipe |
+| Press | C2 | 2 of 2 toggled pause |
+| Data line held low | bench C | 8 of 8 transfers ended after 21 ms, and the touch worked 0.2 seconds later |
+| The same without the guard | bench C | the panel stood still for 5 seconds in the I2C driver, then the watchdog restarted it |
+
+### Recordings replayed
+
+The readings of C1 and C2 through the rules of C: all 18 strokes, 6 of the 16 flicks, none of
+the taps and turns. Of the other flicks the controller reported a single place. In a second
+look 19 recorded strokes were slowed down: 6 counted at 0.7 seconds and 3 at 0.9.
+
+### Not shown
+
+- That the controller itself lets go of the data line in its reset. If it did not, the
+  watchdog would restart the panel after five seconds, as without the guard.
+
+### Open, for a person at the panel
+
+- Swipe with firmware C, also on a dimmed and on a dark screen, on the first and on the last
+  track, and so firmly that the button clicks.
+- Press with the hand coming from the side, and with two fingers.
+- See whether the dark screen lights up by itself during a night.
