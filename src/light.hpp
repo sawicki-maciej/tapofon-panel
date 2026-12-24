@@ -3,8 +3,8 @@
 
 namespace tapofon {
 // The backlight. Music keeps the screen bright. Without music it dims and then goes dark. Only
-// music, a turn or a press brightens it again. A start of the panel does not, because it can be a
-// restart of the Pi at night: the screen comes on dimmed.
+// music, a touch, a turn or a press brightens it again. A start of the panel does not, because it
+// can be a restart of the Pi at night: the screen comes on dimmed.
 class Light {
   enum class Level { Dark, Dim, Full };
   static constexpr uint32_t DimMs = 40000, DarkMs = 240000;
@@ -37,9 +37,10 @@ class Light {
 public:
   explicit Light(uint32_t now) : used(now), begin(now) {}
   bool rests(uint32_t now) const { return now - moved >= RestMs; }
-  // Call for every turn and press. False means that it only wakes the dark screen. Everything up to
-  // the next rest of the knob is one movement, so a longer turn or a press with a slip of the ring
-  // wakes it only once. The second press of a movement counts at once.
+  // Call for every turn and press, and while a finger is on the glass. False means that it only
+  // wakes the dark screen. Everything up to the next rest is one movement, so a longer turn, a
+  // press with a slip of the ring or a swipe wakes it only once. The second press of a movement
+  // counts at once.
   bool touch(bool press, uint32_t now) {
     if (rests(now)) {
       waking = shown < Visible;

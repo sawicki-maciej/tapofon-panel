@@ -14,6 +14,9 @@ a change of the firmware. Results are at the end.
       Direction to -1 in src/board/display.hpp and rebuild. Verify the volume limits configured on the Pi.
 - [ ] Confirm a single press toggles pause, a held press does not repeat and a
       stopped playlist stays silent. Compare with `mpc status`.
+- [ ] Swipe across the middle of the screen in both directions, slowly and fast. Each
+      swipe changes the track once, to the left to the next one. Turn the knob with the
+      fingers on the edge of the glass and press the screen. The track must stay.
 - [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the
       same socket and check `journalctl -b -u tapofon-paneld` privately.
 - [ ] With the screen lit, cut the USB power for five seconds, five times. The picture
@@ -21,8 +24,9 @@ a change of the firmware. Results are at the end.
 - [ ] Stop the music and leave the knob alone. The screen dims after 40 seconds and goes
       dark after four minutes, with the power LED off. Look at it in a dark room.
 - [ ] Turn the knob on the dark screen. It lights up and the volume stays as it was. The
-      next turn counts. Do the same with a press on the dark screen: playback stays as it
-      was until the next press. Music started by a card lights the screen too.
+      next turn counts. Do the same with a press and with a swipe on the dark screen:
+      playback stays as it was until the next one. Music started by a card lights the
+      screen too.
 - [ ] Verify panel reset, Pi reboot and power cycling. Test the ring and cable
       before closing the enclosure.
 

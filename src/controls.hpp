@@ -1,6 +1,7 @@
 #pragma once
 #include "protocol.hpp"
 #include <atomic>
+#include <cstdlib>
 
 namespace tapofon {
 // Clicks and presses on their way from the timer interrupt to the loop, in their order.
@@ -66,5 +67,75 @@ public:
     }
     return Event::None;
   }
+};
+
+struct Touch {
+  bool down = false;
+  int x = 0, y = 0;
+};
+
+// The finger on the glass. A stroke to the side through the middle of the screen is a swipe. One
+// contact gives at most one. A hand that turns the ring often slides along the edge of the glass
+// before the first step, and that is no swipe. Nor is a stroke while the knob turns or is pressed.
+// The glass is also the button. A press can drag the finger along, but slower than a stroke.
+class Finger {
+  static constexpr int Centre = 180, Middle = 110; // Ten pixels are about a millimetre.
+  static constexpr int Stroke = 60, Flick = 15;
+  static constexpr uint32_t StrokeMs = 400, FlickMs = 150, KnobMs = 300, HoldMs = 2000;
+  bool down = false, open = false, middle = false, swiped = false, lifting = false;
+  int x = 0, y = 0, side = 0, height = 0;
+  uint32_t landed = 0, knob;
+
+  Event swipe(int least, uint32_t ms, uint32_t now) {
+    if (!open || !middle || now - landed > ms || std::abs(side) < least ||
+        std::abs(side) <= std::abs(height))
+      return Event::None;
+    open = false;
+    swiped = true;
+    return side < 0 ? Event::Left : Event::Right;
+  }
+
+public:
+  explicit Finger(uint32_t now) : knob(now - KnobMs) {}
+  // Call with every reading of the glass.
+  Event move(const Touch &touch, uint32_t now) {
+    if (!touch.down) {
+      // A single reading without the finger does not end the contact.
+      const bool left = down && lifting;
+      lifting = true;
+      if (!left)
+        return Event::None;
+      // A quick finger is often gone after two or three readings. A tap does not move at all.
+      const Event flick = swipe(Flick, FlickMs, now);
+      down = swiped = false;
+      return flick;
+    }
+    lifting = false;
+    if (!down) {
+      down = true;
+      open = now - knob >= KnobMs;
+      middle = false;
+      landed = now;
+      x = touch.x;
+      y = touch.y;
+    }
+    const int right = touch.x - Centre, low = touch.y - Centre;
+    middle = middle || right * right + low * low < Middle * Middle;
+    side = touch.x - x;
+    height = touch.y - y;
+    return swipe(Stroke, StrokeMs, now);
+  }
+  // Call for every turn and press. False means that the press comes from the finger that swiped.
+  // It is part of the stroke and does not hold up the next one.
+  bool turn(bool press, uint32_t now) {
+    if (press && swiped && works(now))
+      return false;
+    knob = now;
+    open = false;
+    return true;
+  }
+  // True while a finger is at work on the glass. Something that stays longer must not keep the
+  // screen lit, and a hand on the knob lights it by its turns and presses.
+  bool works(uint32_t now) const { return down && (open || swiped) && now - landed < HoldMs; }
 };
 } // namespace tapofon

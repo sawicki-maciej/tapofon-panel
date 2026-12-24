@@ -1,7 +1,9 @@
 #include "board/display.hpp"
+#include "board/glass.hpp"
 #include "controls.hpp"
 #include "light.hpp"
 #include <cstdio>
+#include <esp_log.h>
 #include <hal/usb_serial_jtag_ll.h>
 
 namespace {
@@ -13,8 +15,10 @@ constexpr int TxSize = 256;
 constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "Przyłóż kartę",
                Playing[] = "GRA", Paused[] = "PAUZA", Volume[] = "Głośność";
 board::Screen screen;
+board::Glass glass;
 Receiver receiver;
 Knob knob;
+Finger finger(0);
 Events events;
 Light light(0);
 Overlay overlay;
@@ -196,12 +200,13 @@ void resume(uint32_t now) {
   idle = now;
 }
 // Drawing can hold up the loop for longer than a click of a fast turn, and a start of the screen
-// for longer than a press. So a timer reads the knob.
+// for longer than a press. So a timer reads the knob. It also watches the touch controller.
 void readKnob() {
   for (const Event event : {knob.rotate(board::channels(), board::Direction),
                             knob.button(digitalRead(board::Button) == LOW, millis())})
     if (event != Event::None)
       events.push(event);
+  glass.guard(millis());
 }
 } // namespace
 
@@ -210,10 +215,12 @@ void setup() {
   Serial.setTxBufferSize(TxSize);
   Serial.begin(Baud);
   Serial.setTxTimeoutMs(1);
+  esp_log_level_set("*", ESP_LOG_NONE); // The drivers would write their errors on the wire.
   screen.powerOn();
   screen.setSwapBytes(true);
   paint(receiver.snapshot(millis()), false);
   light = Light(millis());
+  glass.begin(millis());
   auto *timer = timerBegin(1000000);
   timerAttachInterrupt(timer, readKnob);
   timerAlarm(timer, 1000, true, 0);
@@ -233,11 +240,18 @@ void loop() {
   }
   for (Event event = events.pop(); event != Event::None; event = events.pop()) {
     const bool press = event == Event::Click;
-    if (!light.touch(press, now))
+    const bool own = finger.turn(press, now);
+    if (!light.touch(press, now) || !own)
       continue;
     if (!press)
       overlay.turn(now);
     send(encode(event));
+  }
+  if (Touch touch; glass.read(touch, now)) {
+    const Event swipe = finger.move(touch, now);
+    const bool used = finger.works(now) || swipe != Event::None;
+    if (used && light.touch(false, now) && swipe != Event::None)
+      send(encode(swipe));
   }
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();

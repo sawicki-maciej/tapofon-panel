@@ -1,8 +1,10 @@
 #include "controls.hpp"
 #include "light.hpp"
 #include <cassert>
+#include <cmath>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace tapofon;
@@ -162,8 +164,155 @@ int main() {
   assert(knob.button(false, 170) == Event::None);
   assert(knob.button(true, 200) == Event::None);
   assert(knob.button(true, 240) == Event::Click);
+  // The finger, read every ten milliseconds. The clock passes its wrap in the first strokes.
+  uint32_t now = UINT32_MAX - 1000;
+  Finger finger(now);
+  using Moves = std::vector<Event>;
+  Moves found;
+  auto hold = [&](int x, int y, int readings = 1) {
+    for (int i = 0; i < readings; ++i, now += 10)
+      if (const auto event = finger.move({true, x, y}, now); event != Event::None)
+        found.push_back(event);
+  };
+  auto lift = [&](int readings = 2) {
+    for (int i = 0; i < readings; ++i, now += 10)
+      if (const auto event = finger.move({}, now); event != Event::None)
+        found.push_back(event);
+    return std::exchange(found, {});
+  };
+  auto stroke = [&](int fromX, int fromY, int toX, int toY, int readings) {
+    for (int i = 0; i <= readings; ++i)
+      hold(fromX + (toX - fromX) * i / readings, fromY + (toY - fromY) * i / readings);
+  };
+  const Moves none, left{Event::Left}, right{Event::Right};
+  for (const int readings : {1, 5, 15, 50, 90}) {
+    stroke(250, 180, 110, 190, readings);
+    assert(lift() == left);
+    stroke(110, 180, 250, 170, readings);
+    assert(lift() == right);
+  }
+  // Too short, too slow, and up or down.
+  stroke(180, 180, 121, 180, 20);
+  assert(lift() == none);
+  stroke(180, 180, 120, 180, 20);
+  assert(lift() == left);
+  stroke(280, 180, 80, 180, 400);
+  assert(lift() == none);
+  // A press drags the finger along, as fast as in a recording. It stays a press.
+  stroke(242, 180, 178, 180, 57);
+  assert(finger.turn(true, now) && lift() == none);
+  now += 300;
+  stroke(180, 300, 190, 60, 10);
+  assert(lift() == none);
+  stroke(100, 100, 220, 220, 10);
+  assert(lift() == none);
+  stroke(100, 100, 220, 210, 10);
+  assert(lift() == right);
+  // Across the whole screen at any height of the middle, as recorded on the device.
+  for (const int height : {-90, -60, 0, 60, 90}) {
+    stroke(350, 200 + height, 20, 160 + height, 10);
+    assert(lift() == left);
+    stroke(10, 170 + height, 350, 190 + height, 10);
+    assert(lift() == right);
+  }
+  // A hand on the ring: the finger slides along the edge before the first step. The last path is
+  // from a recording, turned by a quarter so that it runs along the upper edge.
+  for (const int radius : {130, 150, 175})
+    for (const int from : {180, 225, 270, 0, 45, 90})
+      for (const int turn : {-90, 90}) {
+        for (int i = 0; i <= 45; ++i) {
+          const double angle = (from + turn * i / 45.0) * 3.14159265 / 180;
+          hold(180 + std::lround(radius * std::cos(angle)),
+               180 + std::lround(radius * std::sin(angle)));
+        }
+        assert(lift() == none);
+      }
+  const int slide[][2] = {{109, 58}, {117, 54}, {146, 44}, {194, 39}, {218, 39},
+                          {229, 43}, {240, 48}, {247, 50}, {251, 50}, {255, 47}};
+  for (const auto &at : slide)
+    hold(at[0], at[1], 6);
+  assert(lift() == none);
+  // Quick strokes as recorded on the device: the finger is gone after 10 to 40 ms.
+  for (const int to : {219, 281}) {
+    hold(250, 206);
+    hold(250 + (to - 250) / 8, 206);
+    hold(to, 207, 2);
+    assert(lift(1) == none && lift(1) == (to < 250 ? left : right) && lift() == none);
+  }
+  hold(233, 189);
+  hold(255, 189);
+  assert(lift() == right);
+  // Taps moved by one pixel in the recording. A resting finger drifts slowly.
+  for (const int readings : {1, 4, 7}) {
+    hold(216, 205, readings);
+    hold(202, 203);
+    assert(lift() == none);
+  }
+  stroke(200, 180, 160, 180, 15);
+  assert(lift() == none);
+  // At the edge, downwards, or with a hand on the knob a quick stroke is none.
+  stroke(300, 60, 330, 62, 2);
+  assert(lift() == none);
+  stroke(180, 150, 190, 190, 2);
+  assert(lift() == none);
+  stroke(200, 180, 160, 180, 2);
+  assert(finger.turn(true, now) && lift() == none);
+  now += 300;
+  // One contact gives one swipe, forth and back, and also if a reading in between is missed.
+  stroke(250, 180, 110, 180, 10);
+  stroke(110, 180, 250, 180, 10);
+  assert(lift() == left);
+  stroke(250, 180, 200, 180, 5);
+  assert(lift(1) == none);
+  stroke(200, 180, 110, 180, 5);
+  stroke(110, 180, 20, 180, 5);
+  assert(lift() == left);
+  // Two strokes in quick succession are two swipes.
+  for (int i = 0; i < 2; ++i) {
+    stroke(250, 180, 110, 180, 8);
+    assert(lift() == left);
+  }
+  // The loop saw only the beginning and the end of a stroke.
+  hold(250, 180);
+  now += 150;
+  hold(120, 180);
+  assert(lift() == left);
+  // A hand on the knob: a turn or a press before the stroke is complete, or just before the touch.
+  for (const bool press : {false, true}) {
+    stroke(250, 180, 200, 180, 5);
+    assert(finger.works(now) && finger.turn(press, now) && !finger.works(now));
+    stroke(200, 180, 60, 180, 5);
+    assert(!finger.works(now) && lift() == none);
+    assert(finger.turn(press, now));
+    now += 200;
+    stroke(250, 180, 110, 180, 5);
+    assert(lift() == none);
+    now += 100;
+    stroke(250, 180, 110, 180, 5);
+    assert(lift() == left);
+  }
+  // A press at the end of a swipe belongs to it. Turns, and presses after it, always count.
+  stroke(250, 180, 110, 180, 10);
+  assert(!finger.turn(true, now) && finger.turn(false, now) && !finger.turn(true, now));
+  assert(lift() == left && finger.turn(true, now));
+  now += 300;
+  for (int i = 0; i < 3; ++i) {
+    stroke(250, 180, 110, 180, 10);
+    assert(!finger.turn(true, now) && lift() == left);
+  }
+  stroke(250, 180, 110, 180, 10);
+  hold(110, 180, 300);
+  assert(finger.turn(true, now) && lift() == left);
+  // Something that stays on the glass counts as a finger for two seconds.
+  now += 300;
+  hold(180, 180, 200);
+  assert(!finger.works(now) && finger.works(now - 1));
+  hold(180, 180, 1000);
+  assert(!finger.works(now) && lift() == none);
+  hold(180, 180);
+  assert(finger.works(now) && lift() == none && !finger.works(now));
   // The backlight. Start close to the end of the millisecond counter to cover its wrap.
-  uint32_t now = UINT32_MAX - 100000;
+  now = UINT32_MAX - 100000;
   Light light(now);
   // Runs the loop for a while and returns the light at the end. It may only rise if told so.
   auto wait = [&](uint32_t ms, bool music, bool rises = false) {
