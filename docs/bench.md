@@ -43,7 +43,8 @@ a change of the firmware. Results are at the end.
   `cbc638d74c23c70751a1ad377a8a6b93af75e5f3aa60ba108818f911312470b8`
 - Firmware B: the source of `17e96dc`, image SHA-256
   `d7340d093870328c11b6e1b468156cd688770203dc8f9ece1bfd1cf67e001131`
-- Bench builds of A and B add counters and simulated contacts of the knob.
+- Bench builds of A and B add counters and simulated contacts of the knob. The one of A
+  was made before the last corrections of A, with the same decoder of the knob.
 - Tools: Arduino CLI 1.3.1, ESP32 core 3.3.2, esptool 5.2.0, OpenOCD 0.12.0
 - Player: Raspberry Pi 5 Model B Rev 1.0, tapofon-pi5 `e9c3835` with a knob range of 0
   to 80% of the player's volume. In most checks of A and in all of B a test program took
@@ -90,9 +91,9 @@ the part of the panel.
 two looks at the display.
 
 After a power cut the first start of the display failed in some hours and not in others.
-With the start-up of `e674146` 17 of 17 cuts left the screen black in the evening, later
-1 of 4, and none of 11 in a bench build of B. So nobody has seen yet how B recovers from
-a start that really failed.
+With the start-up of `e674146` 17 of 17 cuts of 4 to 5 seconds that hit a lit screen left
+it black in the evening, later 1 of 4, and none of 11 in a bench build of B. So nobody has
+seen yet how B recovers from a start that really failed.
 
 ### Simulated
 
