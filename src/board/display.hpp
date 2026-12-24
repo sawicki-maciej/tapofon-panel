@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
+#include <algorithm>
 
 namespace board {
 // Elecrow 1.46-inch rotary, software V1.0. See the vendor references in NOTICE.md.
@@ -20,19 +21,34 @@ struct Controller final : lgfx::Panel_ST77961 {
     if (!lgfx::Panel_Device::init(reset))
       return false;
     startWrite();
-    writeCommand(0, 1);
+    writeCommand(0, 1); // Command 0, one byte.
     endWrite();
     return lgfx::Panel_ST77961::init(false);
   }
   // The status after the start-up list: awake, on, 16-bit colour. It finds a screen that stayed
   // asleep, not a missing setting. The exact word was read on one board.
-  bool ready() { return readCommand(0x09, 0, 4) == 0x00065380; }
+  bool ready() { return status() == 0x00065380; }
+  // The controller answers and says that it sleeps or that its output is off. It has to say so
+  // twice, because one wrong answer must not restart a working screen.
+  bool asleep() {
+    constexpr uint32_t Awake = 0x00040200;
+    for (int i = 0; i < 2; ++i) {
+      const uint32_t answer = status();
+      if (answer == 0 || answer == UINT32_MAX || (answer & Awake) == Awake)
+        return false;
+    }
+    return true;
+  }
+
+private:
+  uint32_t status() { return readCommand(0x09, 0, 4); }
 };
 
 class Screen final : public lgfx::LGFX_Device {
   lgfx::Bus_SPI spi;
   Controller panel;
-  uint32_t duty = 0;
+  static constexpr uint32_t LookMs = 5000, LongestMs = 300000;
+  uint32_t duty = 0, looked = 0, wait = LookMs;
 
 public:
   void powerOn() {
@@ -50,7 +66,7 @@ public:
     pins.pin_miso = -1;
     pins.spi_host = SPI2_HOST;
     pins.spi_3wire = true;
-    pins.freq_read = 20000000;
+    pins.freq_read = 5000000;
     pins.freq_write = 80000000;
     spi.config(pins);
     panel.setBus(&spi);
@@ -70,6 +86,22 @@ public:
         break;
     }
     ledcAttach(Backlight, 5000, 12);
+  }
+  // Looks every five seconds whether the screen sleeps: it did not start, or a discharge or a dip
+  // of the supply has reset it. Then this starts it again, and true means that the picture has to
+  // be drawn again. A start holds up the loop for about 0.3 s. The timer still reads the ring, and
+  // USB still receives. After a start that did not help, the next look comes later and later.
+  bool revive(uint32_t now) {
+    if (now - looked < wait)
+      return false;
+    looked = now;
+    const bool asleep = panel.asleep();
+    if (asleep) {
+      light(0); // The screen shows its old memory or noise until it is cleared.
+      init();
+    }
+    wait = asleep && panel.asleep() ? std::min(2 * wait, LongestMs) : LookMs;
+    return asleep;
   }
   // From 0 to 1. The green power LED goes out together with the screen.
   void light(float share) {

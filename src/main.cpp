@@ -20,6 +20,7 @@ std::atomic<int> clicks{0};
 Light light(0);
 Overlay overlay;
 Link usb;
+bool blank = true; // Nothing has been drawn since the start of the screen.
 
 // Reuse the bundled ASCII fonts. Anchor the Polish marks to the actual glyph
 // bearings and baseline, including the narrow lowercase l and both dotted Zs.
@@ -96,9 +97,9 @@ void clockText(char (&out)[18], unsigned seconds) {
 
 void paint(const Snapshot &next, bool showVolume) {
   static Snapshot previous;
-  static bool first = true, hadCover = false, wasVolume = false;
+  static bool hadCover = false, wasVolume = false;
   bool active = next.active(), hasCover = receiver.cover.image() != nullptr;
-  bool reset = first || active != previous.active() || (!active && next.state != previous.state);
+  bool reset = blank || active != previous.active() || (!active && next.state != previous.state);
   bool changed = reset || next.state != previous.state;
   bool art = reset || hasCover != hadCover || std::strcmp(next.art, previous.art) != 0;
   bool metadata = reset || std::strcmp(previous.title, next.title) ||
@@ -174,7 +175,7 @@ void paint(const Snapshot &next, bool showVolume) {
   }
   screen.endWrite();
   previous = next;
-  first = false;
+  blank = false;
   hadCover = hasCover;
   wasVolume = showVolume;
 }
@@ -252,6 +253,9 @@ void loop() {
   if (usb.online() && receiver.cover.request(request, now))
     send(request);
   resume(now);
+  // Not during a turn, because the pause of a start would make two turns of it.
+  if (light.rests(now))
+    blank = screen.revive(now);
   paint(state, overlay.visible(now) && state.volume >= 0);
   // After drawing: a dark screen lights up with the finished picture, and the fade does not jump.
   screen.light(light.update(state.state == State::Play, millis()));
