@@ -122,3 +122,40 @@ seen yet how B recovers from a start that really failed.
 - Look at the dark panel in a dark room, with the LED of the battery charger.
 - Compare title, artist and album with MPD.
 - Everything with a card. The reader was not connected.
+
+## 2026-12-24: swipes
+
+- The same board and tools. The player ran the program of the tapofon-pi5 branch
+  `swipe-between-tracks` and played music.
+- Firmware C: the source of `b648621`, application SHA-256
+  `cf8eed8e722fc4d8d9bfa372590975e5be541f0c517d909a400bad759f24c219`. Written over USB and
+  compared with the chip. The bootloader and the partition table stayed the same.
+- Bench builds C1 and C2 send the readings of the touch controller. C1 had neither the rule
+  for the middle of the screen nor the one for quick strokes, C2 had the first of them. The
+  bench build of C blocks the data line.
+
+### On the device, by hand
+
+| Check | Firmware | Result |
+|---|---|---|
+| Touch controller | C1, C2 | answers as CST816D, 109,446 readings without a miss, 1.4 ms at most |
+| Strokes across the screen | C1 | 12 of 12, each changed the track once in the right direction. The new title came after 0.2 to 0.9 seconds |
+| Strokes across the screen | C2 | 5 of 6. The missing one was 18 pixels long and gone after 30 ms |
+| Flicks as short and quick as possible | C2 | 3 of 16 |
+| Taps | C2 | 10 of 10 were no swipe |
+| Turns with fingers on the glass, up to 27 mm along the edge | C2 | no swipe |
+| Press | C2 | 2 of 2 toggled pause |
+| Data line held low after a missing acknowledge | bench C | 8 of 8 transfers ended after 21 ms, and the touch worked 0.2 seconds later |
+| The same without the guard | bench C | the panel stood still for 5 seconds in the I2C driver, then the watchdog restarted it |
+
+### Recordings replayed
+
+The readings of C1 and C2 through the rules of C: all 18 strokes, 6 of the 16 flicks, none of
+the taps and turns. Of the other flicks the controller reported a single place.
+
+### Open, for a person at the panel
+
+- Swipe with firmware C, also on a dimmed and on a dark screen, on the first and on the last
+  track, and so firmly that the button clicks.
+- Press with the hand coming from the side, and with two fingers.
+- See whether the dark screen lights up by itself during a night.
