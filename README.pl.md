@@ -19,15 +19,21 @@ pomija je.
 
 **Program sprawdzono na jednej płytce.** Wyniki i to, co zostało do sprawdzenia, są
 w [liście prób](docs/bench.md). Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
-i [piny](src/board/display.hpp). Producent przypisuje oprogramowanie V1.0 do płytek
+oraz piny [wyświetlacza i pokrętła](src/board/display.hpp) i [dotyku](src/board/glass.hpp).
+Producent przypisuje oprogramowanie V1.0 do płytek
 V1.0–V1.2. Wymagany jest ESP32-S3R8 z 16 MB flash, 8 MB OPI PSRAM, sprzętowym
 USB CDC i wyświetlaczem ST77961 360×360. Przy rozbieżności nie zapisuj pamięci.
+Karta katalogowa wyświetlacza podaje sterownik JD9855. To ta sama część, a ST77961 to jej
+nazwa w bibliotece LovyanGFX.
 
 ## Pobieranie i kopia
 
 W [Actions → Panel](https://github.com/sawicki-maciej/tapofon-panel/actions/workflows/test.yml)
-wybierz udany przebieg dla wybranego commitu. Rozpakuj artefakt `tapofon-panel-<commit>`
-i otwórz terminal w tym katalogu. Po kompilacji lokalnej użyj `dist/`.
+wybierz najnowszy udany przebieg na `main`. Rozpakuj artefakt `tapofon-panel-<commit>`
+i otwórz terminal w tym katalogu. Do pobrania trzeba zalogować się do GitHuba. Po 14 dniach
+GitHub usuwa plik. Wtedy skompiluj program albo poproś opiekuna repozytorium o ponowne
+uruchomienie przebiegu. Program z `e674146` i starszy gubi co drugi klik i może wystartować
+z czarnym ekranem. Po kompilacji lokalnej użyj `dist/`.
 Odłącz panel od Pi i podłącz przewodem do danych do komputera. Zamknij monitor portu.
 
 ```sh
@@ -66,6 +72,7 @@ python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 read-flash 0 0x100
 **Poniższy zapis zastępuje całą pamięć panelu wraz z ustawieniami.** Przerwij przy
 błędzie, ostrzeżeniu o zabezpieczeniach lub niesprawdzonej kopii. Użyj wyłącznie
 pełnego obrazu pod adresem zero. Przy niestabilnym połączeniu zmniejsz szybkość do 115200.
+Te polecenia sprawdzono na jednym panelu, z esptool 5.2.0 na Pi.
 
 ```sh
 shasum -a 256 -c "$BACKUP.sha256" && shasum -a 256 -c SHA256SUMS &&
@@ -98,6 +105,35 @@ diodą zasilania. Druga zielona dioda należy do ładowarki akumulatora i progra
 nie steruje. Muzyka, dotyk, obrót lub klik zapala ekran ponownie. Pierwszy dotyk,
 obrót lub klik przy ciemnym ekranie tylko go budzi i niczego więcej nie zmienia.
 Po restarcie panelu lub Pi ekran zapala się przygaszony.
+
+### Aktualizacja panelu z Pi
+
+Następne wersje można wgrać bez przepinania kabla. Zachowaj sprawdzoną kopię programu
+fabrycznego z pierwszej instalacji. Skopiuj `tapofon-panel.merged.bin` i `SHA256SUMS`
+do `/root` na Pi. Usługa zajmuje port, więc najpierw ją zatrzymaj. Polecenia wykonaj na Pi
+jako root. Nix pobierze esptool w sprawdzonej tu wersji.
+
+```sh
+cd /root && sha256sum -c SHA256SUMS
+PORT=$(cat /var/lib/tapofon-local/panel)
+esptool() { nix run github:NixOS/nixpkgs/d80303f81960ce9fb2a936d5346dc2d84b847b6f#esptool -- --chip esp32s3 --port "$PORT" "$@"; }
+systemctl stop tapofon-paneld
+esptool flash-id
+```
+
+Przejdź dalej tylko wtedy, gdy suma się zgadza, a odpowiedź wymienia ESP32-S3 i 16 MB.
+
+```sh
+esptool --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  esptool verify-flash 0x0 tapofon-panel.merged.bin
+```
+
+Jeśli jedno z dwóch poleceń się nie uda, powtórz oba. Gdy oba się udadzą, uruchom usługę:
+`systemctl start tapofon-paneld`.
+
+Nie dodawaj `--after no-reset`. Panel zostaje wtedy w programie do wgrywania z ciemnym
+ekranem, choć `tapofon-paneld` działa. Przy zatrzymanej usłudze program panelu uruchomi
+ponownie `esptool --after hard-reset flash-id`.
 
 ## Kompilacja w Linuksie
 
