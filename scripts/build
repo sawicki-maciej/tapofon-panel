@@ -21,11 +21,15 @@ mkdir "$sketch/TapofonPanel"
 touch "$sketch/TapofonPanel/TapofonPanel.ino"
 cp -R src "$sketch/TapofonPanel/"
 fqbn='esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,FlashMode=dio,PSRAM=opi,PartitionScheme=huge_app'
-# Reproducible source locations in assertions and diagnostic strings.
-maps="-ffile-prefix-map=$cache=/sdk -ffile-prefix-map=$sketch=/src"
+# Two builds of one commit give the same image. The core stores the build time and
+# the digest of the ELF file, and that file contains the local paths.
+time=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || true)}
+[[ -z $time ]] || export SOURCE_DATE_EPOCH=$time
+maps="'-ffile-prefix-map=$cache=/sdk' '-ffile-prefix-map=$sketch=/src' '-ffile-prefix-map=$PWD=/panel'"
 arduino-cli compile --clean --build-property "compiler.c.extra_flags=$maps" \
   --build-property "compiler.cpp.extra_flags=$maps" --jobs 2 --warnings all --fqbn "$fqbn" \
-  --library "$json" --library "$cache/$lib" --output-dir "$PWD/build" "$sketch/TapofonPanel"
+  --library "$json" --library "$cache/$lib" --build-path "$sketch/out" \
+  --output-dir "$PWD/build" "$sketch/TapofonPanel"
 mkdir -p dist
 python3 scripts/verify.py build
 cp build/TapofonPanel.ino.merged.bin dist/tapofon-panel.merged.bin

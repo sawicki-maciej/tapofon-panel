@@ -103,7 +103,17 @@ Po restarcie panelu lub Pi ekran zapala się przygaszony.
 
 Przygotuj Bash, curl, unzip, tar, GNU coreutils, g++, Python 3.12+ z venv,
 ShellCheck, [Arduino CLI 1.3.1](https://github.com/arduino/arduino-cli/releases/tag/v1.3.1)
-i około 8 GB wolnego miejsca. Skrypty nie zapisują urządzenia.
+i około 8 GB wolnego miejsca. Skrypty nie zapisują urządzenia. Dwie kompilacje
+tego samego commita na tym samym typie procesora dają identyczny plik
+`tapofon-panel.merged.bin`, więc `SHA256SUMS` możesz porównać z kompilacją GitHub
+Actions (x86-64). Kompilacja na ARM różni się od niej 65 bajtami: skrótem pliku
+ELF i zależnymi od niego sumami kontrolnymi. Program jest ten sam. W kopii bez Gita
+ustaw `SOURCE_DATE_EPOCH`, inaczej kompilacja zapisze bieżący czas.
+
+Przypięte biblioteki dają 39 ostrzeżeń kompilatora, pliki tego projektu żadnego.
+Po aktualizacji wersji porównaj: 38 brakujących inicjalizatorów w nagłówkach SDK
+`gpspi_flash_ll.h` i `spimem_flash_ll.h` oraz jedno przestarzałe wywołanie
+w `Bus_RGB.cpp` z LovyanGFX.
 
 ```sh
 python3 -m venv .venv
