@@ -1,7 +1,6 @@
 #include "board/display.hpp"
 #include "controls.hpp"
 #include "light.hpp"
-#include <atomic>
 #include <cstdio>
 #include <hal/usb_serial_jtag_ll.h>
 
@@ -16,7 +15,7 @@ constexpr char Brand[] = "T A P O F O N", Waiting[] = "Czekam na Pi", Idle[] = "
 board::Screen screen;
 Receiver receiver;
 Knob knob;
-std::atomic<int> clicks{0};
+Events events;
 Light light(0);
 Overlay overlay;
 Link usb;
@@ -196,11 +195,13 @@ void resume(uint32_t now) {
   usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
   idle = now;
 }
-// Drawing can hold up the loop for longer than a click of a fast turn, so a timer reads the ring.
-void readRing() {
-  const Event event = knob.rotate(board::channels(), board::Direction);
-  if (event != Event::None)
-    clicks += event == Event::Up ? 1 : -1;
+// Drawing can hold up the loop for longer than a click of a fast turn, and a start of the screen
+// for longer than a press. So a timer reads the knob.
+void readKnob() {
+  for (const Event event : {knob.rotate(board::channels(), board::Direction),
+                            knob.button(digitalRead(board::Button) == LOW, millis())})
+    if (event != Event::None)
+      events.push(event);
 }
 } // namespace
 
@@ -214,7 +215,7 @@ void setup() {
   paint(receiver.snapshot(millis()), false);
   light = Light(millis());
   auto *timer = timerBegin(1000000);
-  timerAttachInterrupt(timer, readRing);
+  timerAttachInterrupt(timer, readKnob);
   timerAlarm(timer, 1000, true, 0);
   enableLoopWDT();
 }
@@ -230,14 +231,14 @@ void loop() {
     Serial.flush();
     Serial.flush();
   }
-  const int turned = clicks.exchange(0);
-  if (turned && light.touch(false, now)) {
-    overlay.turn(now);
-    for (int i = 0; i < std::abs(turned); ++i)
-      send(encode(turned > 0 ? Event::Up : Event::Down));
+  for (Event event = events.pop(); event != Event::None; event = events.pop()) {
+    const bool press = event == Event::Click;
+    if (!light.touch(press, now))
+      continue;
+    if (!press)
+      overlay.turn(now);
+    send(encode(event));
   }
-  if (knob.button(digitalRead(board::Button) == LOW, now) == Event::Click && light.touch(true, now))
-    send(encode(Event::Click));
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();
     if (c < 0)

@@ -89,7 +89,7 @@ public:
   }
   // Looks every five seconds whether the screen sleeps: it did not start, or a discharge or a dip
   // of the supply has reset it. Then this starts it again, and true means that the picture has to
-  // be drawn again. A start holds up the loop for about 0.3 s. The timer still reads the ring, and
+  // be drawn again. A start holds up the loop for about 0.3 s. The timer still reads the knob, and
   // USB still receives. After a start that did not help, the next look comes later and later.
   bool revive(uint32_t now) {
     if (now - looked < wait)

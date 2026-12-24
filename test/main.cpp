@@ -114,6 +114,20 @@ int main() {
   assert(link.update(false, 1004) == Change::Lost && !link.online());
   assert(link.update(false, 1005) == Change::None);
   assert(link.update(true, 1006) == Change::Opened);
+  // Clicks in both directions and presses keep their order. The oldest stay if the loop is late.
+  Events queue;
+  assert(queue.pop() == Event::None);
+  for (int round = 0; round < 50; ++round) {
+    for (const Event event : {Event::Up, Event::Click, Event::Down})
+      queue.push(event);
+    for (const Event event : {Event::Up, Event::Click, Event::Down, Event::None})
+      assert(queue.pop() == event);
+  }
+  for (int i = 0; i < 65; ++i)
+    queue.push(i < 64 ? Event::Up : Event::Down);
+  for (int i = 0; i < 64; ++i)
+    assert(queue.pop() == Event::Up);
+  assert(queue.pop() == Event::None);
   Knob knob;
   // Net number of clicks for a series of contact states.
   auto turn = [&](const std::vector<int> &states, int direction = 1) {
