@@ -4,6 +4,7 @@
 
 Panel pokazuje stan, tytuł i głośność. Obrót zmienia poziom, klik pauzuje lub wznawia.
 Przesunięcie palcem przez środek ekranu w lewo włącza następny utwór, w prawo poprzedni.
+Powolne się nie liczy, bo palec może się przesunąć także przy kliknięciu.
 Zacznij od odtworzenia utworu z karty na Pi. Jeden kabel USB do transmisji danych
 zasila panel i przekazuje komunikaty.
 Z odtwarzaczem v2 widać okładkę, tytuł, wykonawcę, album, czas, długość
@@ -16,7 +17,8 @@ Możesz najpierw zaktualizować dowolną stronę. Starszy Pi przekazuje tylko
 stan, głośność i tytuł z uproszczonymi literami. Pi, który nie zna przesunięć,
 pomija je.
 
-**Brak prób na fizycznym panelu.** Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
+**Program sprawdzono na jednej płytce.** Wyniki i to, co zostało do sprawdzenia, są
+w [liście prób](docs/bench.md). Sprawdź [wersję Elecrow 1,46″](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353)
 i [piny](src/board/display.hpp). Producent przypisuje oprogramowanie V1.0 do płytek
 V1.0–V1.2. Wymagany jest ESP32-S3R8 z 16 MB flash, 8 MB OPI PSRAM, sprzętowym
 USB CDC i wyświetlaczem ST77961 360×360. Przy rozbieżności nie zapisuj pamięci.

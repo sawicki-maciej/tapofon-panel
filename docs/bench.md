@@ -14,9 +14,9 @@ a change of the firmware. Results are at the end.
       Direction to -1 in src/board/display.hpp and rebuild. Verify the volume limits configured on the Pi.
 - [ ] Confirm a single press toggles pause, a held press does not repeat and a
       stopped playlist stays silent. Compare with `mpc status`.
-- [ ] Swipe across the middle of the screen in both directions, slowly and fast. Each
-      swipe changes the track once, to the left to the next one. Turn the knob with the
-      fingers on the edge of the glass and press the screen. The track must stay.
+- [ ] Swipe across the middle of the screen in both directions, in about half a second and
+      fast. Each swipe changes the track once, to the left to the next one. Turn the knob
+      with the fingers on the edge of the glass and press the screen. The track must stay.
 - [ ] Disconnect USB during playback. Cards should keep working. Reconnect in the
       same socket and check `journalctl -b -u tapofon-paneld` privately.
 - [ ] With the screen lit, cut the USB power for five seconds, five times. The picture
@@ -132,7 +132,8 @@ seen yet how B recovers from a start that really failed.
   compared with the chip. The bootloader and the partition table stayed the same.
 - Bench builds C1 and C2 send the readings of the touch controller. C1 had neither the rule
   for the middle of the screen nor the one for quick strokes, C2 had the first of them. The
-  bench build of C blocks the data line.
+  bench build of C holds the data line itself after a missing acknowledge and lets go when
+  the reset pin of the controller goes low.
 
 ### On the device, by hand
 
@@ -145,13 +146,19 @@ seen yet how B recovers from a start that really failed.
 | Taps | C2 | 10 of 10 were no swipe |
 | Turns with fingers on the glass, up to 27 mm along the edge | C2 | no swipe |
 | Press | C2 | 2 of 2 toggled pause |
-| Data line held low after a missing acknowledge | bench C | 8 of 8 transfers ended after 21 ms, and the touch worked 0.2 seconds later |
+| Data line held low | bench C | 8 of 8 transfers ended after 21 ms, and the touch worked 0.2 seconds later |
 | The same without the guard | bench C | the panel stood still for 5 seconds in the I2C driver, then the watchdog restarted it |
 
 ### Recordings replayed
 
 The readings of C1 and C2 through the rules of C: all 18 strokes, 6 of the 16 flicks, none of
-the taps and turns. Of the other flicks the controller reported a single place.
+the taps and turns. Of the other flicks the controller reported a single place. In a second
+look 19 recorded strokes were slowed down: 6 counted at 0.7 seconds and 3 at 0.9.
+
+### Not shown
+
+- That the controller itself lets go of the data line in its reset. If it did not, the
+  watchdog would restart the panel after five seconds, as without the guard.
 
 ### Open, for a person at the panel
 

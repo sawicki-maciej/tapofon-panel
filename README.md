@@ -6,7 +6,8 @@ A round Polish display and push encoder for the Tapofon NFC album player.
 One data-capable USB cable carries power and JSON Lines. The Pi handles audio.
 Get one song playing from a card before adding the display.
 
-**Hardware validation pending.** Check your [Elecrow 1.46-inch board](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353).
+**Tried on one board so far.** The [bench record](docs/bench.md) has the results and
+what is still open. Check your [Elecrow 1.46-inch board](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353).
 The vendor lists V1.0, V1.1 and V1.2 with software V1.0. Compare the PCB and
 [pin map](src/board/display.hpp). This build targets ESP32-S3R8, ST77961
 360×360, 16 MB flash, 8 MB OPI PSRAM and hardware USB CDC. Stop on any mismatch.
@@ -56,7 +57,8 @@ python -m esptool --chip esp32s3 --port "$PORT" --baud 460800 read-flash 0 0x100
 **This erases the entire flash, including the factory app and settings.**
 Keep both backup files safe. Stop on any error or security warning. These
 [esptool commands](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html)
-have not been run on a physical panel. Only use the full merged image at zero.
+were run on one panel, with esptool 5.2.0 on the Pi. Only use the full merged image
+at zero.
 Try 115200 baud if the connection is unreliable.
 
 ```sh
@@ -86,7 +88,8 @@ With a v2 Pi, the ring shows track progress. The screen displays the cover,
 title, artist, album, elapsed time, duration and queue position. Turning the
 knob shows volume for 2.2 seconds. With no art, a note appears in its place.
 A swipe across the middle of the screen changes the track: to the left the next
-one, to the right the previous one.
+one, to the right the previous one. A slow one does not count, because a press
+can drag the finger along.
 
 While music plays the screen stays at full brightness. After 40 seconds without
 music and without a hand on the panel it dims. After four minutes it goes dark,
