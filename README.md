@@ -114,18 +114,28 @@ asking for v2. A Pi that does not know swipes ignores them.
 
 ### Update the panel from the Pi
 
-Later updates work without moving the cable. Copy the merged image to the Pi and
-compare its checksum with `SHA256SUMS`. The service holds the port, so stop it first.
-Run as root on the Pi. Nix fetches esptool in the version that was tried here.
+Later updates work without moving the cable. Keep the verified factory backup from the
+first installation. Copy `tapofon-panel.merged.bin` and `SHA256SUMS` to `/root` on the Pi.
+The service holds the port, so stop it first. Run as root on the Pi. Nix fetches esptool
+in the version that was tried here.
 
 ```sh
+cd /root && sha256sum -c SHA256SUMS
 PORT=$(cat /var/lib/tapofon-local/panel)
 esptool() { nix run github:NixOS/nixpkgs/d80303f81960ce9fb2a936d5346dc2d84b847b6f#esptool -- --chip esp32s3 --port "$PORT" "$@"; }
 systemctl stop tapofon-paneld
-esptool --baud 460800 write-flash 0x0 /root/tapofon-panel.merged.bin &&
-  esptool verify-flash 0x0 /root/tapofon-panel.merged.bin
-systemctl start tapofon-paneld
+esptool flash-id
 ```
+
+Go on only if the checksum is right and the answer names an ESP32-S3 with 16 MB.
+
+```sh
+esptool --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  esptool verify-flash 0x0 tapofon-panel.merged.bin
+```
+
+If one of the two fails, repeat both. If both have succeeded, start the service again with
+`systemctl start tapofon-paneld`.
 
 Do not add `--after no-reset`. The panel then stays in the flashing helper with a dark
 screen, although `tapofon-paneld` is active. `esptool --after hard-reset flash-id`

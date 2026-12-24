@@ -108,18 +108,28 @@ Po restarcie panelu lub Pi ekran zapala się przygaszony.
 
 ### Aktualizacja panelu z Pi
 
-Następne wersje można wgrać bez przepinania kabla. Skopiuj pełny obraz na Pi i porównaj
-jego sumę z plikiem `SHA256SUMS`. Usługa zajmuje port, więc najpierw ją zatrzymaj. Polecenia
-wykonaj na Pi jako root. Nix pobierze esptool w sprawdzonej tu wersji.
+Następne wersje można wgrać bez przepinania kabla. Zachowaj sprawdzoną kopię programu
+fabrycznego z pierwszej instalacji. Skopiuj `tapofon-panel.merged.bin` i `SHA256SUMS`
+do `/root` na Pi. Usługa zajmuje port, więc najpierw ją zatrzymaj. Polecenia wykonaj na Pi
+jako root. Nix pobierze esptool w sprawdzonej tu wersji.
 
 ```sh
+cd /root && sha256sum -c SHA256SUMS
 PORT=$(cat /var/lib/tapofon-local/panel)
 esptool() { nix run github:NixOS/nixpkgs/d80303f81960ce9fb2a936d5346dc2d84b847b6f#esptool -- --chip esp32s3 --port "$PORT" "$@"; }
 systemctl stop tapofon-paneld
-esptool --baud 460800 write-flash 0x0 /root/tapofon-panel.merged.bin &&
-  esptool verify-flash 0x0 /root/tapofon-panel.merged.bin
-systemctl start tapofon-paneld
+esptool flash-id
 ```
+
+Przejdź dalej tylko wtedy, gdy suma się zgadza, a odpowiedź wymienia ESP32-S3 i 16 MB.
+
+```sh
+esptool --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  esptool verify-flash 0x0 tapofon-panel.merged.bin
+```
+
+Jeśli jedno z dwóch poleceń się nie uda, powtórz oba. Gdy oba się udadzą, uruchom usługę:
+`systemctl start tapofon-paneld`.
 
 Nie dodawaj `--after no-reset`. Panel zostaje wtedy w programie do wgrywania z ciemnym
 ekranem, choć `tapofon-paneld` działa. Program panelu uruchomi ponownie
