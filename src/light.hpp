@@ -36,16 +36,19 @@ class Light {
 
 public:
   explicit Light(uint32_t now) : used(now), begin(now) {}
-  // Call for every turn and press. False means that it only wakes the dark screen. A longer turn
-  // counts as one movement until the knob rests, and so does a press with a slip of the ring. A
-  // second press counts at once.
+  bool rests(uint32_t now) const { return now - moved >= RestMs; }
+  // Call for every turn and press. False means that it only wakes the dark screen. Everything up to
+  // the next rest of the knob is one movement, so a longer turn or a press with a slip of the ring
+  // wakes it only once. The second press of a movement counts at once.
   bool touch(bool press, uint32_t now) {
-    if (shown < Visible)
-      waking = true;
-    else if (now - moved >= RestMs || (press && pressed))
+    if (rests(now)) {
+      waking = shown < Visible;
+      pressed = false;
+    } else if (press && pressed) {
       waking = false;
+    }
     moved = now;
-    pressed = press;
+    pressed = pressed || press;
     brighten(now);
     return !waking;
   }

@@ -194,6 +194,21 @@ int main() {
       assert(wait(300, false, true) == 1);
       assert(wait(242200, false) == 0);
     }
+  // The second press also counts at once if the ring slipped before or between the presses. The
+  // screen may still be dark then, and the loop may see all of it at the same time.
+  for (const uint32_t gap : {0, 2, 100})
+    for (const auto &moves : std::vector<std::vector<bool>>{
+             {true, true}, {true, false, true}, {false, true, true}, {true, false, false, true}}) {
+      for (size_t i = 0; i < moves.size(); ++i) {
+        assert(light.touch(moves[i], now) == (i + 1 == moves.size()));
+        assert(!light.rests(now));
+        wait(gap, false, true);
+      }
+      // From then on everything counts, and in the next dark phase a first press only wakes again.
+      assert(light.touch(false, now) && light.touch(true, now));
+      assert(wait(300, false, true) == 1 && light.rests(now));
+      assert(wait(242200, false) == 0);
+    }
   // Weeks later it is still dark. Music wakes it and keeps it bright. The time runs from its end.
   now += UINT32_MAX - 1000;
   assert(wait(2000, false) == 0);
