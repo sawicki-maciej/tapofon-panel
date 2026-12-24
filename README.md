@@ -8,15 +8,21 @@ Get one song playing from a card before adding the display.
 
 **Tried on one board so far.** The [bench record](docs/bench.md) has the results and
 what is still open. Check your [Elecrow 1.46-inch board](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display/tree/15e82932c6cdde86bcf4f4de24794c906158b353).
-The vendor lists V1.0, V1.1 and V1.2 with software V1.0. Compare the PCB and
-[pin map](src/board/display.hpp). This build targets ESP32-S3R8, ST77961
+The vendor lists V1.0, V1.1 and V1.2 with software V1.0. Compare the PCB and the pins
+of the [display and the knob](src/board/display.hpp) and of the
+[touch controller](src/board/glass.hpp). This build targets ESP32-S3R8, ST77961
 360×360, 16 MB flash, 8 MB OPI PSRAM and hardware USB CDC. Stop on any mismatch.
+The data sheet of the display calls its controller JD9855. That is the same part,
+ST77961 is the name in the LovyanGFX library.
 
 ## Get the firmware
 
 In [Actions → Panel](https://github.com/sawicki-maciej/tapofon-panel/actions/workflows/test.yml),
-choose a successful run for the desired commit. Download and unpack
-`tapofon-panel-<commit>`. Run the following in the extracted directory.
+choose the newest successful run on `main`. Download and unpack
+`tapofon-panel-<commit>`. This needs a GitHub login. GitHub deletes the file after
+14 days, then build from source or ask a maintainer to run the workflow again.
+Firmware of `e674146` and older misses every second click and can start with a black
+screen. Run the following in the extracted directory.
 For a source build, use `dist/`. Keep the backup outside this directory.
 
 ```sh
@@ -105,6 +111,35 @@ at the edge. See the [library guide](https://github.com/sawicki-maciej/tapofon-p
 Either end can be upgraded first. A v1 Pi provides an ASCII title, playback
 state and volume only. The new panel keeps accepting these messages while
 asking for v2. A Pi that does not know swipes ignores them.
+
+### Update the panel from the Pi
+
+Later updates work without moving the cable. Keep the verified factory backup from the
+first installation. Copy `tapofon-panel.merged.bin` and `SHA256SUMS` to `/root` on the Pi.
+The service holds the port, so stop it first. Run as root on the Pi. Nix fetches esptool
+in the version that was tried here.
+
+```sh
+cd /root && sha256sum -c SHA256SUMS
+PORT=$(cat /var/lib/tapofon-local/panel)
+esptool() { nix run github:NixOS/nixpkgs/d80303f81960ce9fb2a936d5346dc2d84b847b6f#esptool -- --chip esp32s3 --port "$PORT" "$@"; }
+systemctl stop tapofon-paneld
+esptool flash-id
+```
+
+Go on only if the checksum is right and the answer names an ESP32-S3 with 16 MB.
+
+```sh
+esptool --baud 460800 write-flash 0x0 tapofon-panel.merged.bin &&
+  esptool verify-flash 0x0 tapofon-panel.merged.bin
+```
+
+If one of the two fails, repeat both. If both have succeeded, start the service again with
+`systemctl start tapofon-paneld`.
+
+Do not add `--after no-reset`. The panel then stays in the flashing helper with a dark
+screen, although `tapofon-paneld` is active. With the service stopped,
+`esptool --after hard-reset flash-id` starts the firmware again.
 
 ## Develop on Linux
 

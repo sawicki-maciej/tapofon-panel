@@ -114,14 +114,17 @@ seen yet how B recovers from a start that really failed.
 ### Open, for a person at the panel
 
 - Read the revision printed on the board.
-- Look at both waiting texts, all Polish letters, long labels, the colours and the
-  orientation of the reference cover, the note tile, the ring on pause and at a new
-  track, and the art 2.2 seconds after a turn.
+- Look at all Polish letters, long labels, the colours and the orientation of the
+  reference cover, the note tile, the ring on pause and at a new track, and the art 2.2
+  seconds after a turn. A person has seen both waiting texts, “Czekam na Pi” on a bench
+  build of 2026-12-23 and “Przyłóż kartę” on B.
 - Pull the cable five times with the screen lit. Switch the player off and on.
 - Turn, press and hold the knob with this firmware, also on the dark screen.
 - Look at the dark panel in a dark room, with the LED of the battery charger.
 - Compare title, artist and album with MPD.
-- Everything with a card. The reader was not connected.
+
+The reader was not connected during these checks. Those with cards are in the bench record
+of tapofon-pi5.
 
 ## 2026-12-24: swipes
 
@@ -146,6 +149,7 @@ seen yet how B recovers from a start that really failed.
 | Taps | C2 | 10 of 10 were no swipe |
 | Turns with fingers on the glass, up to 27 mm along the edge | C2 | no swipe |
 | Press | C2 | 2 of 2 toggled pause |
+| Swipes in everyday use, out of a pause | C | two tracks forward and one back, seen in the log of the player |
 | Data line held low | bench C | 8 of 8 transfers ended after 21 ms, and the touch worked 0.2 seconds later |
 | The same without the guard | bench C | the panel stood still for 5 seconds in the I2C driver, then the watchdog restarted it |
 
@@ -176,11 +180,38 @@ The recordings give the same swipes with C and with D.
 - That the controller itself lets go of the data line in its reset. If it did not, the
   watchdog would restart the panel after five seconds, as without the guard.
 
+### Known limits
+
+- Several quick swipes on a dark screen count as one movement. They only wake it, until the
+  finger rests for 0.3 seconds.
+- If the finger stays on the glass after a swipe, a press counts only two seconds after the
+  touch began.
+- If the touch controller stops answering, the panel tries again after longer and longer
+  pauses, at most five minutes. The knob works all the time.
+
 ### Open, for a person at the panel
 
-- Swipe with firmware C, also on a dimmed and on a dark screen, on the first and on the last
+- Swipe with firmware C on a dimmed and on a dark screen, on the first and on the last
   track.
 - Swipe about ten times so firmly that the button clicks, with C and with D. Then press about
   ten times: the pause must feel as quick as before.
 - Press with the hand coming from the side, and with two fingers.
 - See whether the dark screen lights up by itself during a night.
+
+## Before an update of the ESP32 core
+
+`scripts/build` pins core 3.3.2. These points speak for a newer one or need a new look with it.
+
+- With cores up to 3.3.8 USB can stop sending for good after long use, see
+  [arduino-esp32 #12606](https://github.com/espressif/arduino-esp32/pull/12606). It has not
+  been seen on the panel. The screen would go on showing the title and the time, but turns,
+  presses and swipes would do nothing until the cable is pulled. The firmware starts a waiting
+  transfer again after 20 ms. Whether that covers this fault is not known.
+- The I2C driver of 3.3.2 can wait without an end after a missing acknowledge. 3.3.4 limits the
+  wait. The reset of the touch controller after 20 ms in `src/board/glass.hpp` is then only a
+  second safety.
+- Keep the rule that ignores USB losses shorter than a second until the core contains
+  [ESP-IDF 3c68628](https://github.com/espressif/esp-idf/commit/3c68628dcb), which stops false
+  losses.
+- Repeat the checks of USB, covers, knob and touch, and compare the compiler warnings with the
+  list in the [README](../README.md).
