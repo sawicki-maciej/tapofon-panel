@@ -255,8 +255,12 @@ int main() {
   assert(lift() == none);
   stroke(180, 150, 190, 190, 2);
   assert(lift() == none);
+  const Moves click{Event::Click};
   stroke(200, 180, 160, 180, 2);
-  assert(finger.turn(true, now) && lift() == none);
+  assert(finger.turn(false, now) && lift() == none);
+  now += 300;
+  stroke(200, 180, 160, 180, 2);
+  assert(!finger.turn(true, now) && lift() == click);
   now += 300;
   // One contact gives one swipe, forth and back, and also if a reading in between is missed.
   stroke(250, 180, 110, 180, 10);
@@ -279,6 +283,7 @@ int main() {
   assert(lift() == left);
   // A hand on the knob: a turn or a press before the stroke is complete, or just before the touch.
   for (const bool press : {false, true}) {
+    hold(250, 180, 12);
     stroke(250, 180, 200, 180, 5);
     assert(finger.works(now) && finger.turn(press, now) && !finger.works(now));
     stroke(200, 180, 60, 180, 5);
@@ -303,6 +308,35 @@ int main() {
   stroke(250, 180, 110, 180, 10);
   hold(110, 180, 300);
   assert(finger.turn(true, now) && lift() == left);
+  // A firm stroke closes the button early. That is one swipe and no press.
+  now += 300;
+  for (const int early : {1, 3, 6}) {
+    hold(250, 180, early);
+    assert(!finger.turn(true, now) && finger.works(now));
+    stroke(250, 180, 110, 180, 5);
+    assert(lift() == left);
+  }
+  // Without a stroke the press comes out 120 ms after the landing, or when the finger leaves.
+  hold(200, 180, 3);
+  assert(!finger.turn(true, now));
+  hold(200, 180, 9);
+  assert(found.empty());
+  hold(200, 180);
+  assert(std::exchange(found, {}) == click);
+  hold(200, 180, 100);
+  assert(lift() == none);
+  now += 300;
+  hold(200, 180, 3);
+  assert(!finger.turn(true, now));
+  hold(202, 180, 2);
+  assert(lift() == click);
+  // It holds up the next stroke like any press.
+  now += 100;
+  stroke(250, 180, 110, 180, 5);
+  assert(lift() == none);
+  now += 300;
+  stroke(250, 180, 110, 180, 5);
+  assert(lift() == left);
   // Something that stays on the glass counts as a finger for two seconds.
   now += 300;
   hold(180, 180, 200);
