@@ -253,6 +253,9 @@ void loop() {
     if (used && light.touch(false, now) && swipe != Event::None)
       send(encode(swipe));
   }
+  // The light knows this press since it came. Told twice, a dark screen would send it.
+  if (finger.pressed(now) && light.touch(false, now))
+    send(encode(Event::Click));
   for (size_t i = 0; i <= MaxLine && Serial.available(); ++i) {
     int c = Serial.read();
     if (c < 0)
