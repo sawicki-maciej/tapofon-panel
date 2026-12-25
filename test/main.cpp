@@ -356,16 +356,18 @@ int main() {
   // No stroke can follow a turn in the same contact, so a press then counts at once.
   hold(200, 180);
   assert(finger.turn(false, now) && finger.turn(true, now) && lift() == none);
-  // The press holds up the next stroke.
-  now += 300;
-  hold(200, 180);
-  assert(!finger.turn(true, now) && lift() == click);
-  now += 100;
-  stroke(250, 180, 110, 180, 5);
-  assert(lift() == none);
-  now += 300;
-  stroke(250, 180, 110, 180, 5);
-  assert(lift() == left);
+  // The press holds up the next stroke for as long as any other: 300 ms from the time it came.
+  for (const uint32_t later : {299, 300}) {
+    now += 300;
+    hold(200, 180);
+    const uint32_t press = now;
+    assert(!finger.turn(true, now));
+    hold(200, 180, 12);
+    assert(lift() == click);
+    now = press + later;
+    stroke(250, 180, 110, 180, 5);
+    assert(lift() == (later < 300 ? none : left));
+  }
   // Something that stays on the glass counts as a finger for two seconds.
   now += 300;
   hold(180, 180, 200);

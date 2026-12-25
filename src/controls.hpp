@@ -88,7 +88,7 @@ class Finger {
   bool down = false, open = false, middle = false, swiped = false, lifting = false;
   bool held = false; // An early press waits.
   int x = 0, y = 0, side = 0, height = 0;
-  uint32_t landed = 0, knob;
+  uint32_t landed = 0, early = 0, knob;
 
   Event swipe(int least, uint32_t ms, uint32_t now) {
     if (!open || !middle || now - landed > ms || std::abs(side) < least ||
@@ -137,6 +137,7 @@ public:
       return false;
     if (press && down && open && now - landed < EarlyMs) {
       held = true;
+      early = now;
       return false;
     }
     knob = now;
@@ -149,8 +150,9 @@ public:
   bool pressed(uint32_t now) {
     if (!held || (down && open && now - landed < EarlyMs))
       return false;
+    if (open)
+      knob = early;
     held = open = false;
-    knob = now;
     return true;
   }
   // True while a finger is at work on the glass. Something that stays longer must not keep the
