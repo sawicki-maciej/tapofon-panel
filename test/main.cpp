@@ -167,17 +167,23 @@ int main() {
   // The finger, read every ten milliseconds. The clock passes its wrap in the first strokes.
   uint32_t now = UINT32_MAX - 1000;
   Finger finger(now);
+  assert(!finger.pressed(now));
   using Moves = std::vector<Event>;
   Moves found;
+  auto read = [&](const Touch &touch) {
+    if (const auto event = finger.move(touch, now); event != Event::None)
+      found.push_back(event);
+    if (finger.pressed(now))
+      found.push_back(Event::Click);
+    now += 10;
+  };
   auto hold = [&](int x, int y, int readings = 1) {
-    for (int i = 0; i < readings; ++i, now += 10)
-      if (const auto event = finger.move({true, x, y}, now); event != Event::None)
-        found.push_back(event);
+    for (int i = 0; i < readings; ++i)
+      read({true, x, y});
   };
   auto lift = [&](int readings = 2) {
-    for (int i = 0; i < readings; ++i, now += 10)
-      if (const auto event = finger.move({}, now); event != Event::None)
-        found.push_back(event);
+    for (int i = 0; i < readings; ++i)
+      read({});
     return std::exchange(found, {});
   };
   auto stroke = [&](int fromX, int fromY, int toX, int toY, int readings) {
@@ -255,8 +261,12 @@ int main() {
   assert(lift() == none);
   stroke(180, 150, 190, 190, 2);
   assert(lift() == none);
+  const Moves click{Event::Click};
   stroke(200, 180, 160, 180, 2);
-  assert(finger.turn(true, now) && lift() == none);
+  assert(finger.turn(false, now) && lift() == none);
+  now += 300;
+  stroke(200, 180, 160, 180, 2);
+  assert(!finger.turn(true, now) && lift() == click);
   now += 300;
   // One contact gives one swipe, forth and back, and also if a reading in between is missed.
   stroke(250, 180, 110, 180, 10);
@@ -279,6 +289,7 @@ int main() {
   assert(lift() == left);
   // A hand on the knob: a turn or a press before the stroke is complete, or just before the touch.
   for (const bool press : {false, true}) {
+    hold(250, 180, 12);
     stroke(250, 180, 200, 180, 5);
     assert(finger.works(now) && finger.turn(press, now) && !finger.works(now));
     stroke(200, 180, 60, 180, 5);
@@ -303,6 +314,60 @@ int main() {
   stroke(250, 180, 110, 180, 10);
   hold(110, 180, 300);
   assert(finger.turn(true, now) && lift() == left);
+  // A firm stroke closes the button early. That is one swipe and no press.
+  now += 300;
+  for (const int early : {1, 3, 6}) {
+    hold(350, 180, early);
+    assert(!finger.turn(true, now) && finger.works(now) && lift(1) == none);
+    stroke(350, 180, 110, 180, 5);
+    assert(lift() == left);
+  }
+  // Without a stroke the press comes out 120 ms after the landing, or when the finger leaves.
+  hold(200, 180, 3);
+  assert(!finger.turn(true, now));
+  hold(200, 180, 9);
+  assert(found.empty());
+  hold(200, 180);
+  assert(std::exchange(found, {}) == click);
+  stroke(200, 180, 60, 180, 5);
+  assert(lift() == none);
+  now += 300;
+  hold(200, 180, 3);
+  assert(!finger.turn(true, now));
+  hold(259, 180, 2);
+  assert(lift() == click);
+  // The same if the glass stops answering after the landing. The clock passes its wrap.
+  now = UINT32_MAX - 50;
+  hold(200, 180);
+  assert(!finger.turn(true, now) && !finger.pressed(now));
+  now += 109;
+  assert(!finger.turn(true, now) && !finger.pressed(now));
+  assert(finger.pressed(now + 1) && !finger.pressed(now + 1) && lift() == none);
+  // A turn does not wait, and the press comes out with it. The turn holds up the next stroke.
+  now += 300;
+  hold(200, 180);
+  assert(!finger.turn(true, now));
+  hold(200, 180, 5);
+  const uint32_t turned = now;
+  assert(finger.turn(false, now) && finger.pressed(now) && lift() == none);
+  now = turned + 299;
+  stroke(250, 180, 110, 180, 5);
+  assert(lift() == none);
+  // No stroke can follow a turn in the same contact, so a press then counts at once.
+  hold(200, 180);
+  assert(finger.turn(false, now) && finger.turn(true, now) && lift() == none);
+  // The press holds up the next stroke for as long as any other: 300 ms from the time it came.
+  for (const uint32_t later : {299, 300}) {
+    now += 300;
+    hold(200, 180);
+    const uint32_t press = now;
+    assert(!finger.turn(true, now));
+    hold(200, 180, 12);
+    assert(lift() == click);
+    now = press + later;
+    stroke(250, 180, 110, 180, 5);
+    assert(lift() == (later < 300 ? none : left));
+  }
   // Something that stays on the glass counts as a finger for two seconds.
   now += 300;
   hold(180, 180, 200);

@@ -159,6 +159,22 @@ The readings of C1 and C2 through the rules of C: all 18 strokes, 6 of the 16 fl
 the taps and turns. Of the other flicks the controller reported a single place. In a second
 look 19 recorded strokes were slowed down: 6 counted at 0.7 seconds and 3 at 0.9.
 
+### Simulated
+
+The firmware with a model of the finger, the controller and the loop, 600 series of three
+strokes for each pause between them. "Early" is a button that closes up to 60 ms after the
+landing, as in a stroke with a firm finger. C is the firmware above. D is the same with an
+early press that waits for the stroke (`EarlyMs`), and it has not run on a panel yet.
+
+| Check | C | D |
+|---|---|---|
+| Strokes of 11 to 22 mm, button closes early | 12 to 28% change the track, most others pause | 96 to 98% change the track |
+| The same, button closes later | 93 to 97% | 99% or more |
+| Press whose finger slides by 6 mm, 8 mm and 10 mm | 9%, 39% and 46% change the track | 11%, 43% and 52% |
+| Dark screen, seven kinds of touches | nothing sent | nothing sent |
+
+The recordings give the same swipes with C and with D.
+
 ### Not shown
 
 - That the controller itself lets go of the data line in its reset. If it did not, the
@@ -176,7 +192,9 @@ look 19 recorded strokes were slowed down: 6 counted at 0.7 seconds and 3 at 0.9
 ### Open, for a person at the panel
 
 - Swipe with firmware C on a dimmed and on a dark screen, on the first and on the last
-  track, and so firmly that the button clicks.
+  track.
+- Swipe about ten times so firmly that the button clicks, with C and with D. Then press about
+  ten times: the pause must feel as quick as before.
 - Press with the hand coming from the side, and with two fingers.
 - See whether the dark screen lights up by itself during a night.
 
